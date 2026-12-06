@@ -1,5 +1,5 @@
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Archive, ArrowLeft, Trash2, UserPlus } from "lucide-react";
+import { Archive, ArrowLeft, Plus, Trash2, UserPlus } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { Link, useNavigate, useParams } from "react-router-dom";
@@ -20,9 +20,11 @@ import {
   useUpdateProject,
 } from "@/features/projects/api";
 import { projectFormSchema, type ProjectFormValues } from "@/features/projects/schemas";
+import { useCreateTask, useProjectTasks } from "@/features/tasks/api";
 import { useWorkspace, useWorkspaceMembers } from "@/features/workspaces/api";
 import { extractApiError } from "@/lib/api";
 import { useAuthStore } from "@/stores/authStore";
+import { TASK_PRIORITY_LABELS, TASK_STATUS_LABELS } from "@/types/task";
 import {
   PROJECT_MEMBER_ROLE_LABELS,
   PROJECT_PRIORITY_LABELS,
@@ -43,6 +45,7 @@ export function ProjectOverviewPage() {
   const [selectedUserId, setSelectedUserId] = useState("");
   const [selectedRole, setSelectedRole] = useState<ProjectMemberRole>("contributor");
   const [confirmDeleteName, setConfirmDeleteName] = useState("");
+  const [quickTaskTitle, setQuickTaskTitle] = useState("");
 
   const projectQuery = useProject(projectId);
   const project = projectQuery.data;
@@ -50,6 +53,8 @@ export function ProjectOverviewPage() {
   const workspace = workspaceQuery.data;
   const workspaceMembersQuery = useWorkspaceMembers(project?.workspace_id);
   const projectMembersQuery = useProjectMembers(projectId);
+  const projectTasksQuery = useProjectTasks(projectId, { top_level_only: true });
+  const createTask = useCreateTask(projectId);
   const activityQuery = useProjectActivity(projectId);
 
   const updateProject = useUpdateProject(projectId);
@@ -173,6 +178,63 @@ export function ProjectOverviewPage() {
       {isArchived && (
         <Alert>This project is archived and read-only. Restore it below to resume work.</Alert>
       )}
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Tasks ({projectTasksQuery.data?.count ?? 0})</CardTitle>
+          <CardDescription>
+            Create tasks or open any task to manage assignees, subtasks, dependencies, and time.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          {workspace?.current_user_role !== "guest" && !isArchived && (
+            <div className="flex gap-2">
+              <Input
+                aria-label="Quick add task"
+                placeholder="Add a new task title..."
+                value={quickTaskTitle}
+                onChange={(e) => setQuickTaskTitle(e.target.value)}
+              />
+              <Button
+                type="button"
+                disabled={!quickTaskTitle.trim() || createTask.isPending}
+                onClick={async () => {
+                  await createTask.mutateAsync({ title: quickTaskTitle });
+                  setQuickTaskTitle("");
+                }}
+              >
+                <Plus className="h-4 w-4 mr-1" />
+                Add task
+              </Button>
+            </div>
+          )}
+          {(projectTasksQuery.data?.results ?? []).length === 0 ? (
+            <p className="text-sm text-muted-foreground">No tasks in this project yet.</p>
+          ) : (
+            <div className="space-y-2">
+              {(projectTasksQuery.data?.results ?? []).map((t) => (
+                <Link
+                  key={t.id}
+                  to={`/tasks/${t.id}`}
+                  className="flex items-center justify-between rounded-md border border-border p-3 text-sm hover:border-primary/60"
+                >
+                  <div className="min-w-0">
+                    <p className="font-medium truncate">{t.title}</p>
+                    <p className="text-xs text-muted-foreground">
+                      {TASK_PRIORITY_LABELS[t.priority]}
+                      {t.due_date ? ` · Due ${t.due_date}` : ""}
+                      {t.subtask_count > 0 ? ` · ${t.subtask_count} subtasks` : ""}
+                    </p>
+                  </div>
+                  <span className="rounded-full bg-muted px-2.5 py-0.5 text-xs font-medium shrink-0">
+                    {TASK_STATUS_LABELS[t.status]}
+                  </span>
+                </Link>
+              ))}
+            </div>
+          )}
+        </CardContent>
+      </Card>
 
       <Card>
         <CardHeader>

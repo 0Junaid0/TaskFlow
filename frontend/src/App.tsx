@@ -14,6 +14,7 @@ import { ProjectOverviewPage } from "@/pages/ProjectOverviewPage";
 import { ProjectsPage } from "@/pages/ProjectsPage";
 import { RegisterPage } from "@/pages/RegisterPage";
 import { ResetPasswordPage } from "@/pages/ResetPasswordPage";
+import { TaskDetailPage } from "@/pages/TaskDetailPage";
 import { VerifyEmailPage } from "@/pages/VerifyEmailPage";
 import { WorkspaceSettingsPage } from "@/pages/WorkspaceSettingsPage";
 import { WorkspacesPage } from "@/pages/WorkspacesPage";
@@ -55,6 +56,7 @@ export function App() {
               <Route path="/dashboard" element={<DashboardPage />} />
               <Route path="/projects" element={<ProjectsPage />} />
               <Route path="/projects/:projectId" element={<ProjectOverviewPage />} />
+              <Route path="/tasks/:taskId" element={<TaskDetailPage />} />
               <Route path="/workspaces" element={<WorkspacesPage />} />
               <Route
                 path="/workspaces/:workspaceId/settings"
