@@ -24,3 +24,16 @@ CHANNEL_LAYERS = {"default": {"BACKEND": "channels.layers.InMemoryChannelLayer"}
 CELERY_TASK_ALWAYS_EAGER = True
 CELERY_TASK_EAGER_PROPAGATES = True
 EMAIL_BACKEND = "django.core.mail.backends.locmem.EmailBackend"
+
+# Relax throttle rates in automated tests unless explicitly overridden
+REST_FRAMEWORK = {
+    **REST_FRAMEWORK,
+    "DEFAULT_THROTTLE_RATES": {
+        "anon": "1000/minute",
+        "user": "1000/minute",
+        "auth_login": "1000/minute",
+        "auth_register": "1000/minute",
+        "auth_password_reset": "1000/minute",
+        "auth_email_resend": "1000/minute",
+    },
+}
