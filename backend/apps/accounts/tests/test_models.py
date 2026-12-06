@@ -7,7 +7,7 @@ from apps.accounts.models import User
 class TestUserManager:
     def test_create_user_normalizes_email_and_hashes_password(self):
         user = User.objects.create_user(email="Alice@EXAMPLE.com", password="S3cure-pass!")
-        assert user.email == "Alice@example.com"
+        assert user.email == "alice@example.com"
         assert user.check_password("S3cure-pass!")
         assert user.password != "S3cure-pass!"
         assert user.is_active is True
