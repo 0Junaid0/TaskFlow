@@ -1,0 +1,22 @@
+# Development Roadmap — TaskFlow
+
+1. **Phase 1: Project Initialization & Infrastructure** (Current)
+   - Architecture, database design, API conventions, Docker, Django modular monolith, React + Vite + TS frontend, PostgreSQL/Redis config, health check, initial CI.
+2. **Phase 2: Authentication**
+   - Custom User & Profile, JWT register/login/logout/refresh rotation, email verification, password reset, avatar upload, frontend auth flows.
+3. **Phase 3: Workspace Management**
+   - Workspace CRUD, archival/deletion safeguards, workspace switcher, invitations, RBAC (`Owner`, `Admin`, `Project Manager`, `Member`, `Guest`), activity logs.
+4. **Phase 4: Project Management**
+   - Project CRUD, status lifecycle, members, managers, progress calculation, frontend project views.
+5. **Phase 5: Task Management**
+   - Tasks, subtasks, assignees, labels, dependencies, time tracking, duplication, bulk ops, search/filter.
+6. **Phase 6: Kanban & List Views (+ Calendar & Timeline)**
+   - Drag-and-drop Kanban (`dnd-kit`), sortable/filterable inline-editable List view, Calendar & Timeline views.
+7. **Phase 7: Collaboration & Notifications**
+   - Comments, `@mentions`, attachments, Django Channels WebSockets, Celery async emails & due-date reminders, notification center & preferences.
+8. **Phase 8: Analytics**
+   - Real-time DB-backed KPIs, team workload, priority/status charts (`Recharts`).
+9. **Phase 9: AI Assistant**
+   - Provider abstraction, task generation (with user review), priority/description suggestions, progress summaries, deadline risk detection, weekly reports.
+10. **Phase 10: Testing, Optimization & Deployment**
+    - ≥80% backend coverage, Playwright E2E, query & bundle optimization, production Docker/CI hardening.
