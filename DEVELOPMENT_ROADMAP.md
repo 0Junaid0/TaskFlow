@@ -10,9 +10,9 @@
    - Project & ProjectMember models, status lifecycle (`Planning`, `Active`, `On Hold`, `Completed`, `Archived`), project managers, member assignments, progress tracking, activity history, tenant-isolated RBAC, frontend Project List & Overview UI.
 5. **Phase 5: Task Management** (Complete)
    - Tasks, subtasks, multiple assignees, workspace labels, cycle-checked dependencies, time tracking, duplication, bulk operations, automatic project progress recalculation, due-date reminder Celery task, search/filtering, Task Detail UI.
-6. **Phase 6: Kanban & List Views (+ Calendar & Timeline)** (Next)
-   - Drag-and-drop Kanban (`dnd-kit`), sortable/filterable inline-editable List view, Calendar & Timeline views.
-7. **Phase 7: Collaboration & Notifications**
+6. **Phase 6: Kanban & List Views (+ Calendar & Timeline)** (Complete)
+   - Drag-and-drop Kanban (`dnd-kit`) with PostgreSQL persistence, sortable/filterable inline-editable List view with pagination & bulk actions, Calendar view (Month/Week + due-date rescheduling), Timeline view (dependencies + scheduling conflict detection), shared Project View navigation tabs.
+7. **Phase 7: Collaboration & Notifications** (Next)
    - Comments, `@mentions`, attachments, Django Channels WebSockets, Celery async emails & due-date reminders, notification center & preferences.
 8. **Phase 8: Analytics**
    - Real-time DB-backed KPIs, team workload, priority/status charts (`Recharts`).
