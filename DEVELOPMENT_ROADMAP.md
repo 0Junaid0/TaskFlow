@@ -12,9 +12,9 @@
    - Tasks, subtasks, multiple assignees, workspace labels, cycle-checked dependencies, time tracking, duplication, bulk operations, automatic project progress recalculation, due-date reminder Celery task, search/filtering, Task Detail UI.
 6. **Phase 6: Kanban & List Views (+ Calendar & Timeline)** (Complete)
    - Drag-and-drop Kanban (`dnd-kit`) with PostgreSQL persistence, sortable/filterable inline-editable List view with pagination & bulk actions, Calendar view (Month/Week + due-date rescheduling), Timeline view (dependencies + scheduling conflict detection), shared Project View navigation tabs.
-7. **Phase 7: Collaboration & Notifications** (Next)
-   - Comments, `@mentions`, attachments, Django Channels WebSockets, Celery async emails & due-date reminders, notification center & preferences.
-8. **Phase 8: Analytics**
+7. **Phase 7: Collaboration & Notifications** (Complete)
+   - Task comments with workspace-scoped `@email` mentions, validated file attachments, JWT-authenticated Django Channels WebSockets, in-app & Celery async email notifications, notification preferences, Notifications center & Task Comments/Attachments UI.
+8. **Phase 8: Analytics** (Next)
    - Real-time DB-backed KPIs, team workload, priority/status charts (`Recharts`).
 9. **Phase 9: AI Assistant**
    - Provider abstraction, task generation (with user review), priority/description suggestions, progress summaries, deadline risk detection, weekly reports.

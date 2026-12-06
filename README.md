@@ -4,7 +4,7 @@
 
 TaskFlow is a production-oriented, multi-tenant project management SaaS built as a Django REST Framework modular monolith with a React + TypeScript single-page frontend.
 
-> **Status:** Phase 6 (Kanban, List, Calendar & Timeline views) complete. See [DEVELOPMENT_ROADMAP.md](./DEVELOPMENT_ROADMAP.md).
+> **Status:** Phase 7 (real-time collaboration & notifications) complete. See [DEVELOPMENT_ROADMAP.md](./DEVELOPMENT_ROADMAP.md).
 
 ## Tech Stack
 

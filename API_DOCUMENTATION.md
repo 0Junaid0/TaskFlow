@@ -50,8 +50,16 @@ OpenAPI 3.0 schema & interactive docs (via `drf-spectacular`):
   - `POST /api/v1/tasks/<task_id>/dependencies/` & `DELETE /dependencies/<dependency_id>/` — Cycle-checked dependencies
   - `GET / POST /api/v1/tasks/<task_id>/time-entries/` & `DELETE /time-entries/<entry_id>/` — Time tracking
   - `GET /api/v1/tasks/<task_id>/activity/` — Task activity feed
-- `/api/v1/collaboration/` — Comments, attachments, activity feeds
-- `/api/v1/notifications/` — Notification list, mark read, mark all read, preferences
+- `/api/v1/collaboration/` — Comments, attachments & WebSockets (Implemented in Phase 7)
+  - `GET / POST /api/v1/tasks/<task_id>/comments/` — List or create comments (resolves workspace `@email` mentions)
+  - `PATCH / DELETE /api/v1/collaboration/comments/<comment_id>/` — Edit or delete comment
+  - `GET / POST /api/v1/tasks/<task_id>/attachments/` — List or upload validated file attachments (≤ 10 MB)
+  - `DELETE /api/v1/collaboration/attachments/<attachment_id>/` — Delete attachment
+  - WebSockets: `ws/projects/<project_id>/?token=<jwt>` & `ws/notifications/?token=<jwt>`
+- `/api/v1/notifications/` — Notifications & preferences (Implemented in Phase 7)
+  - `GET /api/v1/notifications/` & `GET /api/v1/notifications/unread-count/`
+  - `POST /api/v1/notifications/<notification_id>/read/` & `POST /api/v1/notifications/read-all/`
+  - `GET / PATCH /api/v1/notifications/preferences/`
 - `/api/v1/analytics/` — Dashboard KPIs, workload, status/priority distributions
 - `/api/v1/ai/` — AI task generation, suggestions, summaries, reports, history
 - `/api/v1/health/` — Liveness and readiness health check
