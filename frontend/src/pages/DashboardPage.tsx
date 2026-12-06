@@ -4,11 +4,17 @@ import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { useResendVerification } from "@/features/auth/api";
+import { useWorkspace } from "@/features/workspaces/api";
 import { extractApiError } from "@/lib/api";
 import { useAuthStore } from "@/stores/authStore";
+import { useWorkspaceStore } from "@/stores/workspaceStore";
+import { WORKSPACE_ROLE_LABELS } from "@/types/workspace";
 
 export function DashboardPage() {
   const user = useAuthStore((s) => s.user);
+  const activeWorkspaceId = useWorkspaceStore((s) => s.activeWorkspaceId);
+  const activeWorkspaceQuery = useWorkspace(activeWorkspaceId);
+  const activeWorkspace = activeWorkspaceQuery.data;
   const resendVerification = useResendVerification();
 
   return (
@@ -18,8 +24,9 @@ export function DashboardPage() {
           Welcome{user?.first_name ? `, ${user.first_name}` : ""}
         </h1>
         <p className="text-muted-foreground">
-          Your TaskFlow account is active. Multi-tenant workspaces and projects will appear here in
-          Phase 3 &amp; 4.
+          {activeWorkspace
+            ? `Active workspace: ${activeWorkspace.name}`
+            : "Select or create a workspace to start managing projects."}
         </p>
       </div>
 
@@ -49,6 +56,33 @@ export function DashboardPage() {
       <div className="grid gap-4 sm:grid-cols-2">
         <Card>
           <CardHeader>
+            <CardTitle>{activeWorkspace ? activeWorkspace.name : "Workspaces"}</CardTitle>
+            <CardDescription>
+              {activeWorkspace
+                ? `${
+                    activeWorkspace.current_user_role
+                      ? WORKSPACE_ROLE_LABELS[activeWorkspace.current_user_role]
+                      : "Member"
+                  } · ${activeWorkspace.member_count} ${
+                    activeWorkspace.member_count === 1 ? "member" : "members"
+                  }`
+                : "Create isolated team workspaces, invite members, and manage roles."}
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="flex gap-2">
+            <Link to="/workspaces">
+              <Button variant="outline">All workspaces</Button>
+            </Link>
+            {activeWorkspace && (
+              <Link to={`/workspaces/${activeWorkspace.id}/settings`}>
+                <Button>Workspace settings</Button>
+              </Link>
+            )}
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
             <CardTitle>Profile &amp; Security</CardTitle>
             <CardDescription>
               Update your personal details, upload an avatar, or change your password.
@@ -58,18 +92,6 @@ export function DashboardPage() {
             <Link to="/profile">
               <Button variant="outline">Manage profile</Button>
             </Link>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader>
-            <CardTitle>Workspaces</CardTitle>
-            <CardDescription>
-              Create isolated team workspaces, invite members, and manage roles.
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <p className="text-sm text-muted-foreground">Coming next in Phase 3.</p>
           </CardContent>
         </Card>
       </div>

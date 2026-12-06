@@ -4,6 +4,7 @@ import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 
 import { AppLayout } from "@/components/layout/AppLayout";
 import { ProtectedRoute } from "@/components/ProtectedRoute";
+import { AcceptInvitationPage } from "@/pages/AcceptInvitationPage";
 import { DashboardPage } from "@/pages/DashboardPage";
 import { ForgotPasswordPage } from "@/pages/ForgotPasswordPage";
 import { LandingPage } from "@/pages/LandingPage";
@@ -12,6 +13,8 @@ import { ProfilePage } from "@/pages/ProfilePage";
 import { RegisterPage } from "@/pages/RegisterPage";
 import { ResetPasswordPage } from "@/pages/ResetPasswordPage";
 import { VerifyEmailPage } from "@/pages/VerifyEmailPage";
+import { WorkspaceSettingsPage } from "@/pages/WorkspaceSettingsPage";
+import { WorkspacesPage } from "@/pages/WorkspacesPage";
 import { useUiStore } from "@/stores/uiStore";
 
 const queryClient = new QueryClient({
@@ -43,10 +46,16 @@ export function App() {
           <Route path="/forgot-password" element={<ForgotPasswordPage />} />
           <Route path="/reset-password" element={<ResetPasswordPage />} />
           <Route path="/verify-email" element={<VerifyEmailPage />} />
+          <Route path="/invitations/accept" element={<AcceptInvitationPage />} />
 
           <Route element={<ProtectedRoute />}>
             <Route element={<AppLayout />}>
               <Route path="/dashboard" element={<DashboardPage />} />
+              <Route path="/workspaces" element={<WorkspacesPage />} />
+              <Route
+                path="/workspaces/:workspaceId/settings"
+                element={<WorkspaceSettingsPage />}
+              />
               <Route path="/profile" element={<ProfilePage />} />
             </Route>
           </Route>

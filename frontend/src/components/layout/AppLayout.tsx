@@ -1,19 +1,24 @@
 import {
+  Building2,
   LayoutDashboard,
   Layers,
   LogOut,
   Menu,
   Moon,
+  Settings,
   Sun,
   User as UserIcon,
 } from "lucide-react";
+import { useEffect, useMemo } from "react";
 import { Link, NavLink, Outlet, useNavigate } from "react-router-dom";
 
 import { Button } from "@/components/ui/button";
 import { useCurrentUser, useLogout } from "@/features/auth/api";
+import { useWorkspaces } from "@/features/workspaces/api";
 import { cn } from "@/lib/utils";
 import { useAuthStore } from "@/stores/authStore";
 import { useUiStore } from "@/stores/uiStore";
+import { useWorkspaceStore } from "@/stores/workspaceStore";
 
 export function AppLayout() {
   const navigate = useNavigate();
@@ -23,16 +28,35 @@ export function AppLayout() {
   const toggleTheme = useUiStore((s) => s.toggleTheme);
   const toggleSidebar = useUiStore((s) => s.toggleSidebar);
 
+  const activeWorkspaceId = useWorkspaceStore((s) => s.activeWorkspaceId);
+  const setActiveWorkspaceId = useWorkspaceStore((s) => s.setActiveWorkspaceId);
+
   useCurrentUser();
+  const workspacesQuery = useWorkspaces({ is_archived: false });
+  const workspaces = useMemo(
+    () => workspacesQuery.data?.results ?? [],
+    [workspacesQuery.data?.results]
+  );
   const logout = useLogout();
+
+  useEffect(() => {
+    if (workspaces.length > 0 && !workspaces.some((w) => w.id === activeWorkspaceId)) {
+      setActiveWorkspaceId(workspaces[0].id);
+    }
+  }, [workspaces, activeWorkspaceId, setActiveWorkspaceId]);
 
   const handleLogout = async () => {
     await logout.mutateAsync();
+    setActiveWorkspaceId(null);
     navigate("/login", { replace: true });
   };
 
   const navItems = [
     { to: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
+    { to: "/workspaces", label: "Workspaces", icon: Building2 },
+    ...(activeWorkspaceId
+      ? [{ to: `/workspaces/${activeWorkspaceId}/settings`, label: "Workspace Settings", icon: Settings }]
+      : []),
     { to: "/profile", label: "Profile", icon: UserIcon },
   ];
 
@@ -95,10 +119,28 @@ export function AppLayout() {
       </aside>
 
       <div className="flex-1 flex flex-col min-w-0">
-        <header className="h-14 border-b border-border px-6 flex items-center justify-between">
-          <span className="text-sm text-muted-foreground">
-            Workspaces coming in Phase 3
-          </span>
+        <header className="h-14 border-b border-border px-6 flex items-center justify-between gap-4">
+          <div className="flex items-center gap-2 min-w-0">
+            {workspaces.length > 0 ? (
+              <select
+                aria-label="Active workspace"
+                value={activeWorkspaceId ?? ""}
+                onChange={(e) => setActiveWorkspaceId(e.target.value)}
+                className="h-9 max-w-xs rounded-md border border-border bg-background px-3 text-sm font-medium truncate"
+              >
+                {workspaces.map((ws) => (
+                  <option key={ws.id} value={ws.id}>
+                    {ws.name}
+                  </option>
+                ))}
+              </select>
+            ) : (
+              <Link to="/workspaces" className="text-sm text-primary hover:underline">
+                Create your first workspace
+              </Link>
+            )}
+          </div>
+
           <div className="flex items-center gap-3">
             <Button
               type="button"
