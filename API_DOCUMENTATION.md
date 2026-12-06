@@ -11,7 +11,18 @@ OpenAPI 3.0 schema & interactive docs (via `drf-spectacular`):
 - ReDoc: `/api/v1/redoc/`
 
 ## 2. Module Endpoint Prefixes
-- `/api/v1/auth/` — Registration, login, token refresh, logout, password reset, email verification, profile
+- `/api/v1/auth/` — Authentication & user profile (Implemented in Phase 2)
+  - `POST /api/v1/auth/register/` — Register account, issue JWT tokens, queue verification email
+  - `POST /api/v1/auth/login/` — Authenticate and issue JWT access & refresh tokens
+  - `POST /api/v1/auth/logout/` — Revoke (blacklist) refresh token
+  - `POST /api/v1/auth/token/refresh/` — Rotate refresh token and issue new access token
+  - `POST /api/v1/auth/email/verify/` — Verify email with single-use token
+  - `POST /api/v1/auth/email/resend/` — Resend verification email (authenticated)
+  - `POST /api/v1/auth/password/reset/` — Request password reset email (generic 200)
+  - `POST /api/v1/auth/password/reset/confirm/` — Confirm reset with token & revoke sessions
+  - `POST /api/v1/auth/password/change/` — Change password for authenticated user
+  - `GET / PATCH /api/v1/auth/me/` — Retrieve or update user & profile fields
+  - `POST /api/v1/auth/me/avatar/` — Upload/replace profile avatar (JPEG/PNG/WebP, ≤ 2 MB)
 - `/api/v1/workspaces/` — Workspace CRUD, switching, members, invitations, settings, activity
 - `/api/v1/projects/` — Project CRUD, members, status updates, activity
 - `/api/v1/tasks/` — Task CRUD, subtasks, assignees, labels, dependencies, time entries, bulk operations

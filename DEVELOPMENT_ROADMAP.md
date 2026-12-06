@@ -1,10 +1,10 @@
 # Development Roadmap — TaskFlow
 
-1. **Phase 1: Project Initialization & Infrastructure** (Current)
+1. **Phase 1: Project Initialization & Infrastructure** (Complete)
    - Architecture, database design, API conventions, Docker, Django modular monolith, React + Vite + TS frontend, PostgreSQL/Redis config, health check, initial CI.
-2. **Phase 2: Authentication**
-   - Custom User & Profile, JWT register/login/logout/refresh rotation, email verification, password reset, avatar upload, frontend auth flows.
-3. **Phase 3: Workspace Management**
+2. **Phase 2: Authentication** (Complete)
+   - Custom User & Profile, hashed AccountActionToken, AuditLog, JWT register/login/logout/refresh rotation, email verification, password reset & change, avatar upload, frontend auth & profile flows.
+3. **Phase 3: Workspace Management** (Next)
    - Workspace CRUD, archival/deletion safeguards, workspace switcher, invitations, RBAC (`Owner`, `Admin`, `Project Manager`, `Member`, `Guest`), activity logs.
 4. **Phase 4: Project Management**
    - Project CRUD, status lifecycle, members, managers, progress calculation, frontend project views.
