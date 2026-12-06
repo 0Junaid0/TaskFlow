@@ -9,6 +9,7 @@ import { DashboardPage } from "@/pages/DashboardPage";
 import { ForgotPasswordPage } from "@/pages/ForgotPasswordPage";
 import { LandingPage } from "@/pages/LandingPage";
 import { LoginPage } from "@/pages/LoginPage";
+import { NotificationsPage } from "@/pages/NotificationsPage";
 import { ProfilePage } from "@/pages/ProfilePage";
 import { ProjectCalendarPage } from "@/pages/ProjectCalendarPage";
 import { ProjectKanbanPage } from "@/pages/ProjectKanbanPage";
@@ -66,10 +67,8 @@ export function App() {
               <Route path="/projects/:projectId/timeline" element={<ProjectTimelinePage />} />
               <Route path="/tasks/:taskId" element={<TaskDetailPage />} />
               <Route path="/workspaces" element={<WorkspacesPage />} />
-              <Route
-                path="/workspaces/:workspaceId/settings"
-                element={<WorkspaceSettingsPage />}
-              />
+              <Route path="/workspaces/:workspaceId/settings" element={<WorkspaceSettingsPage />} />
+              <Route path="/notifications" element={<NotificationsPage />} />
               <Route path="/profile" element={<ProfilePage />} />
             </Route>
           </Route>

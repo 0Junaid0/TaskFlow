@@ -1,4 +1,5 @@
 import {
+  Bell,
   Building2,
   FolderKanban,
   LayoutDashboard,
@@ -15,6 +16,7 @@ import { Link, NavLink, Outlet, useNavigate } from "react-router-dom";
 
 import { Button } from "@/components/ui/button";
 import { useCurrentUser, useLogout } from "@/features/auth/api";
+import { useNotificationsSocket, useUnreadNotificationCount } from "@/features/collaboration/api";
 import { useWorkspaces } from "@/features/workspaces/api";
 import { cn } from "@/lib/utils";
 import { useAuthStore } from "@/stores/authStore";
@@ -33,6 +35,9 @@ export function AppLayout() {
   const setActiveWorkspaceId = useWorkspaceStore((s) => s.setActiveWorkspaceId);
 
   useCurrentUser();
+  useNotificationsSocket();
+  const unreadQuery = useUnreadNotificationCount();
+  const unreadCount = unreadQuery.data ?? 0;
   const workspacesQuery = useWorkspaces({ is_archived: false });
   const workspaces = useMemo(
     () => workspacesQuery.data?.results ?? [],
@@ -56,6 +61,7 @@ export function AppLayout() {
     { to: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
     { to: "/projects", label: "Projects", icon: FolderKanban },
     { to: "/workspaces", label: "Workspaces", icon: Building2 },
+    { to: "/notifications", label: "Notifications", icon: Bell },
     ...(activeWorkspaceId
       ? [{ to: `/workspaces/${activeWorkspaceId}/settings`, label: "Workspace Settings", icon: Settings }]
       : []),
@@ -144,6 +150,18 @@ export function AppLayout() {
           </div>
 
           <div className="flex items-center gap-3">
+            <Link
+              to="/notifications"
+              aria-label="Notifications"
+              className="relative inline-flex items-center justify-center h-9 w-9 rounded-md hover:bg-muted"
+            >
+              <Bell className="h-4 w-4" />
+              {unreadCount > 0 && (
+                <span className="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] rounded-full bg-red-600 text-white text-[10px] font-semibold flex items-center justify-center px-1">
+                  {unreadCount > 99 ? "99+" : unreadCount}
+                </span>
+              )}
+            </Link>
             <Button
               type="button"
               variant="ghost"

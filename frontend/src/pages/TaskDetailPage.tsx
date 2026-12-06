@@ -1,5 +1,5 @@
-import { ArrowLeft, Clock, Copy, Link2, Plus, Tag, Trash2 } from "lucide-react";
-import { useEffect, useState, type FormEvent } from "react";
+import { ArrowLeft, Clock, Copy, Link2, MessageSquare, Paperclip, Plus, Tag, Trash2 } from "lucide-react";
+import { useEffect, useState, type ChangeEvent, type FormEvent } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 
 import { Alert } from "@/components/ui/alert";
@@ -7,6 +7,14 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label as FormLabel } from "@/components/ui/label";
+import {
+  useCreateComment,
+  useDeleteAttachment,
+  useDeleteComment,
+  useTaskAttachments,
+  useTaskComments,
+  useUploadAttachment,
+} from "@/features/collaboration/api";
 import { useProject } from "@/features/projects/api";
 import {
   useAddTaskDependency,
@@ -51,7 +59,14 @@ export function TaskDetailPage() {
   const projectTasksQuery = useProjectTasks(task?.project_id);
   const subtasksQuery = useProjectTasks(task?.project_id, { parent_task: taskId });
   const timeEntriesQuery = useTaskTimeEntries(taskId);
+  const commentsQuery = useTaskComments(taskId);
+  const attachmentsQuery = useTaskAttachments(taskId);
   const activityQuery = useTaskActivity(taskId);
+
+  const createComment = useCreateComment(taskId);
+  const deleteComment = useDeleteComment(taskId);
+  const uploadAttachment = useUploadAttachment(taskId);
+  const deleteAttachment = useDeleteAttachment(taskId);
 
   const updateTask = useUpdateTask(taskId);
   const deleteTask = useDeleteTask(taskId);
@@ -78,6 +93,7 @@ export function TaskDetailPage() {
   const [logHours, setLogHours] = useState("");
   const [logNote, setLogNote] = useState("");
   const [newLabelName, setNewLabelName] = useState("");
+  const [commentBody, setCommentBody] = useState("");
 
   useEffect(() => {
     if (task) {
@@ -544,6 +560,134 @@ export function TaskDetailPage() {
                       Remove
                     </Button>
                   )}
+                </div>
+              ))}
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="inline-flex items-center gap-2">
+            <Paperclip className="h-4 w-4" />
+            Attachments ({attachmentsQuery.data?.count ?? 0})
+          </CardTitle>
+          <CardDescription>Upload documents or screenshots up to 10 MB.</CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-3">
+          {uploadAttachment.isError && (
+            <Alert variant="destructive">{extractApiError(uploadAttachment.error)}</Alert>
+          )}
+          {canEdit && (
+            <Input
+              aria-label="Upload attachment"
+              type="file"
+              disabled={uploadAttachment.isPending}
+              onChange={(e: ChangeEvent<HTMLInputElement>) => {
+                const file = e.target.files?.[0];
+                if (file) {
+                  uploadAttachment.mutate(file);
+                  e.target.value = "";
+                }
+              }}
+            />
+          )}
+          {(attachmentsQuery.data?.results ?? []).length === 0 ? (
+            <p className="text-sm text-muted-foreground">No attachments yet.</p>
+          ) : (
+            <div className="space-y-2">
+              {(attachmentsQuery.data?.results ?? []).map((att) => (
+                <div
+                  key={att.id}
+                  className="flex items-center justify-between rounded-md border border-border p-2.5 text-sm"
+                >
+                  <div className="min-w-0">
+                    {att.file_url ? (
+                      <a
+                        href={att.file_url}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="font-medium text-primary hover:underline truncate block"
+                      >
+                        {att.original_name}
+                      </a>
+                    ) : (
+                      <span className="font-medium">{att.original_name}</span>
+                    )}
+                    <span className="text-xs text-muted-foreground">
+                      {(att.file_size / 1024).toFixed(1)} KB
+                    </span>
+                  </div>
+                  {canEdit && (
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      onClick={() => deleteAttachment.mutate(att.id)}
+                    >
+                      Delete
+                    </Button>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="inline-flex items-center gap-2">
+            <MessageSquare className="h-4 w-4" />
+            Comments ({commentsQuery.data?.count ?? 0})
+          </CardTitle>
+          <CardDescription>Use @email to mention workspace teammates.</CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          {createComment.isError && (
+            <Alert variant="destructive">{extractApiError(createComment.error)}</Alert>
+          )}
+          <div className="flex flex-col sm:flex-row gap-2">
+            <Input
+              aria-label="Add comment"
+              placeholder="Write a comment... (e.g. @member@taskflow.local)"
+              value={commentBody}
+              onChange={(e) => setCommentBody(e.target.value)}
+            />
+            <Button
+              disabled={!commentBody.trim() || createComment.isPending}
+              onClick={async () => {
+                await createComment.mutateAsync(commentBody);
+                setCommentBody("");
+              }}
+            >
+              Comment
+            </Button>
+          </div>
+          {(commentsQuery.data?.results ?? []).length === 0 ? (
+            <p className="text-sm text-muted-foreground">No comments yet.</p>
+          ) : (
+            <div className="space-y-3">
+              {(commentsQuery.data?.results ?? []).map((c) => (
+                <div key={c.id} className="rounded-md border border-border p-3 space-y-1 text-sm">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-medium">
+                      {c.author?.full_name || c.author?.email || "User"}
+                    </span>
+                    <div className="flex items-center gap-2">
+                      <span className="text-xs text-muted-foreground">
+                        {new Date(c.created_at).toLocaleString()}
+                      </span>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        onClick={() => deleteComment.mutate(c.id)}
+                      >
+                        Delete
+                      </Button>
+                    </div>
+                  </div>
+                  <p className="whitespace-pre-wrap">{c.body}</p>
                 </div>
               ))}
             </div>
