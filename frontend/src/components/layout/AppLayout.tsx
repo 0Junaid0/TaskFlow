@@ -1,5 +1,6 @@
 import {
   Building2,
+  FolderKanban,
   LayoutDashboard,
   Layers,
   LogOut,
@@ -53,6 +54,7 @@ export function AppLayout() {
 
   const navItems = [
     { to: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
+    { to: "/projects", label: "Projects", icon: FolderKanban },
     { to: "/workspaces", label: "Workspaces", icon: Building2 },
     ...(activeWorkspaceId
       ? [{ to: `/workspaces/${activeWorkspaceId}/settings`, label: "Workspace Settings", icon: Settings }]

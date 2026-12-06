@@ -1,0 +1,476 @@
+import { zodResolver } from "@hookform/resolvers/zod";
+import { Archive, ArrowLeft, Trash2, UserPlus } from "lucide-react";
+import { useEffect, useState } from "react";
+import { useForm } from "react-hook-form";
+import { Link, useNavigate, useParams } from "react-router-dom";
+
+import { Alert } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import {
+  useAddProjectMember,
+  useArchiveProject,
+  useDeleteProject,
+  useProject,
+  useProjectActivity,
+  useProjectMembers,
+  useRemoveProjectMember,
+  useUpdateProject,
+} from "@/features/projects/api";
+import { projectFormSchema, type ProjectFormValues } from "@/features/projects/schemas";
+import { useWorkspace, useWorkspaceMembers } from "@/features/workspaces/api";
+import { extractApiError } from "@/lib/api";
+import { useAuthStore } from "@/stores/authStore";
+import {
+  PROJECT_MEMBER_ROLE_LABELS,
+  PROJECT_PRIORITY_LABELS,
+  PROJECT_STATUS_LABELS,
+  type ProjectMemberRole,
+  type ProjectPriority,
+  type ProjectStatus,
+} from "@/types/project";
+
+const STATUS_OPTIONS: ProjectStatus[] = ["planning", "active", "on_hold", "completed"];
+const PRIORITY_OPTIONS: ProjectPriority[] = ["low", "medium", "high", "urgent"];
+const MEMBER_ROLES: ProjectMemberRole[] = ["manager", "contributor", "viewer"];
+
+export function ProjectOverviewPage() {
+  const { projectId = "" } = useParams();
+  const navigate = useNavigate();
+  const currentUser = useAuthStore((s) => s.user);
+  const [selectedUserId, setSelectedUserId] = useState("");
+  const [selectedRole, setSelectedRole] = useState<ProjectMemberRole>("contributor");
+  const [confirmDeleteName, setConfirmDeleteName] = useState("");
+
+  const projectQuery = useProject(projectId);
+  const project = projectQuery.data;
+  const workspaceQuery = useWorkspace(project?.workspace_id);
+  const workspace = workspaceQuery.data;
+  const workspaceMembersQuery = useWorkspaceMembers(project?.workspace_id);
+  const projectMembersQuery = useProjectMembers(projectId);
+  const activityQuery = useProjectActivity(projectId);
+
+  const updateProject = useUpdateProject(projectId);
+  const archiveProject = useArchiveProject(projectId);
+  const deleteProject = useDeleteProject(projectId);
+  const addMember = useAddProjectMember(projectId);
+  const removeMember = useRemoveProjectMember(projectId);
+
+  const isAdmin =
+    workspace?.current_user_role === "owner" || workspace?.current_user_role === "admin";
+  const canManage =
+    isAdmin ||
+    workspace?.current_user_role === "project_manager" ||
+    (project?.manager?.id != null && project.manager.id === currentUser?.id);
+
+  const form = useForm<ProjectFormValues>({
+    resolver: zodResolver(projectFormSchema),
+    defaultValues: {
+      name: "",
+      key: "",
+      description: "",
+      status: "planning",
+      priority: "medium",
+      manager_id: "",
+      start_date: "",
+      deadline: "",
+      progress: 0,
+    },
+  });
+
+  useEffect(() => {
+    if (project) {
+      form.reset({
+        name: project.name,
+        key: project.key,
+        description: project.description,
+        status: project.status,
+        priority: project.priority,
+        manager_id: project.manager?.id ?? "",
+        start_date: project.start_date ?? "",
+        deadline: project.deadline ?? "",
+        progress: project.progress,
+      });
+    }
+  }, [project, form]);
+
+  if (projectQuery.isLoading) {
+    return <div className="h-48 rounded-lg bg-muted/40 animate-pulse" />;
+  }
+
+  if (projectQuery.isError || !project) {
+    return <Alert variant="destructive">{extractApiError(projectQuery.error)}</Alert>;
+  }
+
+  const isArchived = project.status === "archived";
+  const projectMembers = projectMembersQuery.data?.results ?? [];
+  const memberUserIds = new Set(projectMembers.map((m) => m.user.id));
+  const availableWorkspaceMembers = (workspaceMembersQuery.data?.results ?? []).filter(
+    (wm) => !memberUserIds.has(wm.user.id)
+  );
+  const allWorkspaceMembers = workspaceMembersQuery.data?.results ?? [];
+  const activity = activityQuery.data?.results ?? [];
+
+  const handleUpdate = async (values: ProjectFormValues) => {
+    try {
+      await updateProject.mutateAsync({
+        name: values.name,
+        description: values.description,
+        status: values.status,
+        priority: values.priority,
+        manager_id: values.manager_id || null,
+        start_date: values.start_date || null,
+        deadline: values.deadline || null,
+        progress: values.progress,
+      });
+    } catch {
+      // surfaced via mutation error state
+    }
+  };
+
+  const handleAddMember = async () => {
+    if (!selectedUserId) return;
+    try {
+      await addMember.mutateAsync({ user_id: selectedUserId, role: selectedRole });
+      setSelectedUserId("");
+    } catch {
+      // surfaced via mutation error state
+    }
+  };
+
+  const handleDelete = async () => {
+    try {
+      await deleteProject.mutateAsync(confirmDeleteName);
+      navigate("/projects", { replace: true });
+    } catch {
+      // surfaced via mutation error state
+    }
+  };
+
+  return (
+    <div className="max-w-4xl space-y-6">
+      <div className="space-y-2">
+        <Link
+          to="/projects"
+          className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
+        >
+          <ArrowLeft className="h-4 w-4" />
+          Back to projects
+        </Link>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <span className="text-xs font-mono text-muted-foreground">{project.key}</span>
+            <h1 className="text-2xl font-bold tracking-tight">{project.name}</h1>
+          </div>
+          <span className="rounded-full bg-primary/10 text-primary px-3 py-1 text-xs font-semibold">
+            {PROJECT_STATUS_LABELS[project.status]}
+          </span>
+        </div>
+      </div>
+
+      {isArchived && (
+        <Alert>This project is archived and read-only. Restore it below to resume work.</Alert>
+      )}
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Project details</CardTitle>
+          <CardDescription>
+            Status, priority, timeline, manager assignment, and progress.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <form onSubmit={form.handleSubmit(handleUpdate)} className="space-y-4" noValidate>
+            {updateProject.isError && (
+              <Alert variant="destructive">{extractApiError(updateProject.error)}</Alert>
+            )}
+            {updateProject.isSuccess && <Alert variant="success">Project updated.</Alert>}
+
+            <div className="space-y-2">
+              <Label htmlFor="edit-name">Project name</Label>
+              <Input
+                id="edit-name"
+                disabled={!canManage || isArchived}
+                {...form.register("name")}
+              />
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="edit-desc">Description</Label>
+              <textarea
+                id="edit-desc"
+                rows={3}
+                disabled={!canManage || isArchived}
+                className="flex w-full rounded-md border border-border bg-background px-3 py-2 text-sm disabled:opacity-50"
+                {...form.register("description")}
+              />
+            </div>
+
+            <div className="grid sm:grid-cols-3 gap-4">
+              <div className="space-y-2">
+                <Label htmlFor="edit-status">Status</Label>
+                <select
+                  id="edit-status"
+                  disabled={!canManage || isArchived}
+                  {...form.register("status")}
+                  className="flex h-10 w-full rounded-md border border-border bg-background px-3 text-sm disabled:opacity-50"
+                >
+                  {STATUS_OPTIONS.map((s) => (
+                    <option key={s} value={s}>
+                      {PROJECT_STATUS_LABELS[s]}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="edit-priority">Priority</Label>
+                <select
+                  id="edit-priority"
+                  disabled={!canManage || isArchived}
+                  {...form.register("priority")}
+                  className="flex h-10 w-full rounded-md border border-border bg-background px-3 text-sm disabled:opacity-50"
+                >
+                  {PRIORITY_OPTIONS.map((p) => (
+                    <option key={p} value={p}>
+                      {PROJECT_PRIORITY_LABELS[p]}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="edit-manager">Project manager</Label>
+                <select
+                  id="edit-manager"
+                  disabled={!canManage || isArchived}
+                  {...form.register("manager_id")}
+                  className="flex h-10 w-full rounded-md border border-border bg-background px-3 text-sm disabled:opacity-50"
+                >
+                  <option value="">Unassigned</option>
+                  {allWorkspaceMembers.map((m) => (
+                    <option key={m.user.id} value={m.user.id}>
+                      {m.user.full_name || m.user.email}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
+            <div className="grid sm:grid-cols-3 gap-4">
+              <div className="space-y-2">
+                <Label htmlFor="edit-start">Start date</Label>
+                <Input
+                  id="edit-start"
+                  type="date"
+                  disabled={!canManage || isArchived}
+                  {...form.register("start_date")}
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="edit-deadline">Deadline</Label>
+                <Input
+                  id="edit-deadline"
+                  type="date"
+                  disabled={!canManage || isArchived}
+                  {...form.register("deadline")}
+                />
+                {form.formState.errors.deadline && (
+                  <p className="text-xs text-red-600">
+                    {form.formState.errors.deadline.message}
+                  </p>
+                )}
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="edit-progress">Progress (%)</Label>
+                <Input
+                  id="edit-progress"
+                  type="number"
+                  min={0}
+                  max={100}
+                  disabled={!canManage || isArchived}
+                  {...form.register("progress")}
+                />
+              </div>
+            </div>
+
+            {canManage && !isArchived && (
+              <Button type="submit" disabled={updateProject.isPending}>
+                {updateProject.isPending ? "Saving..." : "Save changes"}
+              </Button>
+            )}
+          </form>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Project team ({projectMembers.length})</CardTitle>
+          <CardDescription>Workspace members assigned to this project.</CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          {canManage && !isArchived && availableWorkspaceMembers.length > 0 && (
+            <div className="flex flex-col sm:flex-row gap-2">
+              <select
+                aria-label="Select workspace member"
+                value={selectedUserId}
+                onChange={(e) => setSelectedUserId(e.target.value)}
+                className="flex-1 h-10 rounded-md border border-border bg-background px-3 text-sm"
+              >
+                <option value="">Select workspace member...</option>
+                {availableWorkspaceMembers.map((m) => (
+                  <option key={m.user.id} value={m.user.id}>
+                    {m.user.full_name || m.user.email} ({m.user.email})
+                  </option>
+                ))}
+              </select>
+              <select
+                aria-label="Project role"
+                value={selectedRole}
+                onChange={(e) => setSelectedRole(e.target.value as ProjectMemberRole)}
+                className="h-10 rounded-md border border-border bg-background px-3 text-sm"
+              >
+                {MEMBER_ROLES.map((r) => (
+                  <option key={r} value={r}>
+                    {PROJECT_MEMBER_ROLE_LABELS[r]}
+                  </option>
+                ))}
+              </select>
+              <Button
+                type="button"
+                onClick={handleAddMember}
+                disabled={!selectedUserId || addMember.isPending}
+              >
+                <UserPlus className="h-4 w-4 mr-2" />
+                Add member
+              </Button>
+            </div>
+          )}
+
+          {addMember.isError && (
+            <Alert variant="destructive">{extractApiError(addMember.error)}</Alert>
+          )}
+          {removeMember.isError && (
+            <Alert variant="destructive">{extractApiError(removeMember.error)}</Alert>
+          )}
+
+          <div className="space-y-2">
+            {projectMembers.map((pm) => (
+              <div
+                key={pm.id}
+                className="flex items-center justify-between rounded-md border border-border p-3 text-sm"
+              >
+                <div>
+                  <p className="font-medium">{pm.user.full_name || pm.user.email}</p>
+                  <p className="text-xs text-muted-foreground">
+                    {pm.user.email} · {PROJECT_MEMBER_ROLE_LABELS[pm.role]}
+                  </p>
+                </div>
+                {canManage && !isArchived && (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => removeMember.mutate(pm.id)}
+                    disabled={removeMember.isPending}
+                  >
+                    Remove
+                  </Button>
+                )}
+              </div>
+            ))}
+          </div>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Project activity</CardTitle>
+          <CardDescription>Audit log for this project.</CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-2">
+          {activity.length === 0 ? (
+            <p className="text-sm text-muted-foreground">No recorded activity yet.</p>
+          ) : (
+            activity.map((item) => (
+              <div
+                key={item.id}
+                className="flex flex-col sm:flex-row sm:items-center justify-between text-sm border-b border-border last:border-0 py-2"
+              >
+                <div>
+                  <span className="font-medium">{item.action}</span>
+                  {item.actor_name && (
+                    <span className="text-muted-foreground"> by {item.actor_name}</span>
+                  )}
+                </div>
+                <span className="text-xs text-muted-foreground">
+                  {new Date(item.created_at).toLocaleString()}
+                </span>
+              </div>
+            ))
+          )}
+        </CardContent>
+      </Card>
+
+      {canManage && (
+        <Card className="border-red-500/40">
+          <CardHeader>
+            <CardTitle className="text-red-600 dark:text-red-400">Danger zone</CardTitle>
+            <CardDescription>Archive or permanently delete this project.</CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <p className="font-medium text-sm">
+                  {isArchived ? "Restore project" : "Archive project"}
+                </p>
+                <p className="text-xs text-muted-foreground">
+                  {isArchived
+                    ? "Return this project to Active status."
+                    : "Archived projects are hidden from default views and read-only."}
+                </p>
+              </div>
+              <Button
+                variant="outline"
+                onClick={() => archiveProject.mutate(!isArchived)}
+                disabled={archiveProject.isPending}
+              >
+                <Archive className="h-4 w-4 mr-2" />
+                {isArchived ? "Unarchive" : "Archive"}
+              </Button>
+            </div>
+
+            {isAdmin && (
+              <div className="border-t border-border pt-4 space-y-3">
+                <div>
+                  <p className="font-medium text-sm">Delete project permanently</p>
+                  <p className="text-xs text-muted-foreground">
+                    Type <strong>{project.name}</strong> to confirm deletion.
+                  </p>
+                </div>
+                {deleteProject.isError && (
+                  <Alert variant="destructive">{extractApiError(deleteProject.error)}</Alert>
+                )}
+                <div className="flex flex-col sm:flex-row gap-2">
+                  <Input
+                    aria-label="Confirm project name"
+                    placeholder={project.name}
+                    value={confirmDeleteName}
+                    onChange={(e) => setConfirmDeleteName(e.target.value)}
+                  />
+                  <Button
+                    variant="destructive"
+                    disabled={confirmDeleteName !== project.name || deleteProject.isPending}
+                    onClick={handleDelete}
+                  >
+                    <Trash2 className="h-4 w-4 mr-2" />
+                    Delete project
+                  </Button>
+                </div>
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      )}
+    </div>
+  );
+}

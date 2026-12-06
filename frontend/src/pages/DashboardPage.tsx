@@ -4,6 +4,7 @@ import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { useResendVerification } from "@/features/auth/api";
+import { useWorkspaceProjects } from "@/features/projects/api";
 import { useWorkspace } from "@/features/workspaces/api";
 import { extractApiError } from "@/lib/api";
 import { useAuthStore } from "@/stores/authStore";
@@ -15,6 +16,8 @@ export function DashboardPage() {
   const activeWorkspaceId = useWorkspaceStore((s) => s.activeWorkspaceId);
   const activeWorkspaceQuery = useWorkspace(activeWorkspaceId);
   const activeWorkspace = activeWorkspaceQuery.data;
+  const projectsQuery = useWorkspaceProjects(activeWorkspaceId);
+  const projectCount = projectsQuery.data?.count ?? 0;
   const resendVerification = useResendVerification();
 
   return (
@@ -53,7 +56,23 @@ export function DashboardPage() {
         <Alert variant="destructive">{extractApiError(resendVerification.error)}</Alert>
       )}
 
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid gap-4 sm:grid-cols-3">
+        <Card>
+          <CardHeader>
+            <CardTitle>Projects ({projectCount})</CardTitle>
+            <CardDescription>
+              {activeWorkspace
+                ? `Active projects inside ${activeWorkspace.name}.`
+                : "Select a workspace to view its projects."}
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <Link to="/projects">
+              <Button>View projects</Button>
+            </Link>
+          </CardContent>
+        </Card>
+
         <Card>
           <CardHeader>
             <CardTitle>{activeWorkspace ? activeWorkspace.name : "Workspaces"}</CardTitle>
