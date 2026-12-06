@@ -8,9 +8,9 @@
    - Workspace CRUD, archival/deletion safeguards, workspace switcher, invitations, RBAC (`Owner`, `Admin`, `Project Manager`, `Member`, `Guest`), tenant-isolated selectors/permissions, activity logs, frontend workspace UI.
 4. **Phase 4: Project Management** (Complete)
    - Project & ProjectMember models, status lifecycle (`Planning`, `Active`, `On Hold`, `Completed`, `Archived`), project managers, member assignments, progress tracking, activity history, tenant-isolated RBAC, frontend Project List & Overview UI.
-5. **Phase 5: Task Management** (Next)
-   - Tasks, subtasks, assignees, labels, dependencies, time tracking, duplication, bulk ops, search/filter.
-6. **Phase 6: Kanban & List Views (+ Calendar & Timeline)**
+5. **Phase 5: Task Management** (Complete)
+   - Tasks, subtasks, multiple assignees, workspace labels, cycle-checked dependencies, time tracking, duplication, bulk operations, automatic project progress recalculation, due-date reminder Celery task, search/filtering, Task Detail UI.
+6. **Phase 6: Kanban & List Views (+ Calendar & Timeline)** (Next)
    - Drag-and-drop Kanban (`dnd-kit`), sortable/filterable inline-editable List view, Calendar & Timeline views.
 7. **Phase 7: Collaboration & Notifications**
    - Comments, `@mentions`, attachments, Django Channels WebSockets, Celery async emails & due-date reminders, notification center & preferences.

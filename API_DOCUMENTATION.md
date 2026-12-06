@@ -41,7 +41,15 @@ OpenAPI 3.0 schema & interactive docs (via `drf-spectacular`):
   - `GET / POST /api/v1/projects/<project_id>/members/` — List or add workspace members to project
   - `DELETE /api/v1/projects/<project_id>/members/<member_id>/` — Remove project member
   - `GET /api/v1/projects/<project_id>/activity/` — Paginated project activity feed
-- `/api/v1/tasks/` — Task CRUD, subtasks, assignees, labels, dependencies, time entries, bulk operations
+- `/api/v1/tasks/` — Task management (Implemented in Phase 5)
+  - `GET / POST /api/v1/workspaces/<workspace_id>/labels/` & `DELETE /labels/<label_id>/` — Workspace labels
+  - `GET / POST /api/v1/projects/<project_id>/tasks/` — List/filter/search/sort project tasks & create task
+  - `POST /api/v1/projects/<project_id>/tasks/bulk/` — Bulk update (`status`, `priority`, `assignee_id`) or bulk delete
+  - `GET / PATCH / DELETE /api/v1/tasks/<task_id>/` — Task detail, edit (including assignees/labels), delete
+  - `POST /api/v1/tasks/<task_id>/duplicate/` — Duplicate task
+  - `POST /api/v1/tasks/<task_id>/dependencies/` & `DELETE /dependencies/<dependency_id>/` — Cycle-checked dependencies
+  - `GET / POST /api/v1/tasks/<task_id>/time-entries/` & `DELETE /time-entries/<entry_id>/` — Time tracking
+  - `GET /api/v1/tasks/<task_id>/activity/` — Task activity feed
 - `/api/v1/collaboration/` — Comments, attachments, activity feeds
 - `/api/v1/notifications/` — Notification list, mark read, mark all read, preferences
 - `/api/v1/analytics/` — Dashboard KPIs, workload, status/priority distributions
