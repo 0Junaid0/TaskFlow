@@ -10,8 +10,12 @@ import { ForgotPasswordPage } from "@/pages/ForgotPasswordPage";
 import { LandingPage } from "@/pages/LandingPage";
 import { LoginPage } from "@/pages/LoginPage";
 import { ProfilePage } from "@/pages/ProfilePage";
+import { ProjectCalendarPage } from "@/pages/ProjectCalendarPage";
+import { ProjectKanbanPage } from "@/pages/ProjectKanbanPage";
+import { ProjectListPage } from "@/pages/ProjectListPage";
 import { ProjectOverviewPage } from "@/pages/ProjectOverviewPage";
 import { ProjectsPage } from "@/pages/ProjectsPage";
+import { ProjectTimelinePage } from "@/pages/ProjectTimelinePage";
 import { RegisterPage } from "@/pages/RegisterPage";
 import { ResetPasswordPage } from "@/pages/ResetPasswordPage";
 import { TaskDetailPage } from "@/pages/TaskDetailPage";
@@ -56,6 +60,10 @@ export function App() {
               <Route path="/dashboard" element={<DashboardPage />} />
               <Route path="/projects" element={<ProjectsPage />} />
               <Route path="/projects/:projectId" element={<ProjectOverviewPage />} />
+              <Route path="/projects/:projectId/board" element={<ProjectKanbanPage />} />
+              <Route path="/projects/:projectId/list" element={<ProjectListPage />} />
+              <Route path="/projects/:projectId/calendar" element={<ProjectCalendarPage />} />
+              <Route path="/projects/:projectId/timeline" element={<ProjectTimelinePage />} />
               <Route path="/tasks/:taskId" element={<TaskDetailPage />} />
               <Route path="/workspaces" element={<WorkspacesPage />} />
               <Route
