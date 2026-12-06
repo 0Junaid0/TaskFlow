@@ -1,5 +1,7 @@
 from django.urls import path
 
+from apps.projects.views import WorkspaceProjectListCreateView
+
 from .views import (
     AcceptInvitationView,
     MyPendingInvitationsView,
@@ -51,5 +53,10 @@ urlpatterns = [
         "<uuid:workspace_id>/activity/",
         WorkspaceActivityListView.as_view(),
         name="workspace-activity",
+    ),
+    path(
+        "<uuid:workspace_id>/projects/",
+        WorkspaceProjectListCreateView.as_view(),
+        name="workspace-projects",
     ),
 ]
