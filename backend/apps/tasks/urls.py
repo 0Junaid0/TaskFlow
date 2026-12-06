@@ -1,5 +1,7 @@
 from django.urls import path
 
+from apps.collaboration.views import TaskAttachmentListUploadView, TaskCommentListCreateView
+
 from .views import (
     TaskActivityListView,
     TaskDependencyCreateView,
@@ -34,4 +36,10 @@ urlpatterns = [
         name="task-time-entry-delete",
     ),
     path("<uuid:task_id>/activity/", TaskActivityListView.as_view(), name="task-activity"),
+    path("<uuid:task_id>/comments/", TaskCommentListCreateView.as_view(), name="task-comments"),
+    path(
+        "<uuid:task_id>/attachments/",
+        TaskAttachmentListUploadView.as_view(),
+        name="task-attachments",
+    ),
 ]
