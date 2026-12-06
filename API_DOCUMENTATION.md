@@ -34,7 +34,13 @@ OpenAPI 3.0 schema & interactive docs (via `drf-spectacular`):
   - `GET /api/v1/workspaces/invitations/mine/` — List pending invitations for authenticated user
   - `POST /api/v1/workspaces/invitations/accept/` & `/reject/` — Accept or decline invitation
   - `GET /api/v1/workspaces/<workspace_id>/activity/` — Paginated workspace audit activity feed
-- `/api/v1/projects/` — Project CRUD, members, status updates, activity
+- `/api/v1/projects/` — Project management (Implemented in Phase 4)
+  - `GET / POST /api/v1/workspaces/<workspace_id>/projects/` — List/filter/search/sort projects in workspace / Create project (Owner/Admin/PM)
+  - `GET / PATCH / DELETE /api/v1/projects/<project_id>/` — Project overview / update / delete (Owner/Admin with `confirm_name`)
+  - `POST /api/v1/projects/<project_id>/archive/` & `/unarchive/` — Archive or restore project
+  - `GET / POST /api/v1/projects/<project_id>/members/` — List or add workspace members to project
+  - `DELETE /api/v1/projects/<project_id>/members/<member_id>/` — Remove project member
+  - `GET /api/v1/projects/<project_id>/activity/` — Paginated project activity feed
 - `/api/v1/tasks/` — Task CRUD, subtasks, assignees, labels, dependencies, time entries, bulk operations
 - `/api/v1/collaboration/` — Comments, attachments, activity feeds
 - `/api/v1/notifications/` — Notification list, mark read, mark all read, preferences

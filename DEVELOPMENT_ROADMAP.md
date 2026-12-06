@@ -6,9 +6,9 @@
    - Custom User & Profile, hashed AccountActionToken, AuditLog, JWT register/login/logout/refresh rotation, email verification, password reset & change, avatar upload, frontend auth & profile flows.
 3. **Phase 3: Workspace Management** (Complete)
    - Workspace CRUD, archival/deletion safeguards, workspace switcher, invitations, RBAC (`Owner`, `Admin`, `Project Manager`, `Member`, `Guest`), tenant-isolated selectors/permissions, activity logs, frontend workspace UI.
-4. **Phase 4: Project Management** (Next)
-   - Project CRUD, status lifecycle, members, managers, progress calculation, frontend project views.
-5. **Phase 5: Task Management**
+4. **Phase 4: Project Management** (Complete)
+   - Project & ProjectMember models, status lifecycle (`Planning`, `Active`, `On Hold`, `Completed`, `Archived`), project managers, member assignments, progress tracking, activity history, tenant-isolated RBAC, frontend Project List & Overview UI.
+5. **Phase 5: Task Management** (Next)
    - Tasks, subtasks, assignees, labels, dependencies, time tracking, duplication, bulk ops, search/filter.
 6. **Phase 6: Kanban & List Views (+ Calendar & Timeline)**
    - Drag-and-drop Kanban (`dnd-kit`), sortable/filterable inline-editable List view, Calendar & Timeline views.
