@@ -112,6 +112,56 @@ export function useUpdateTask(taskId: string) {
   });
 }
 
+export function usePatchAnyTask() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({
+      taskId,
+      payload,
+    }: {
+      taskId: string;
+      payload: {
+        title?: string;
+        status?: TaskStatus;
+        priority?: TaskPriority;
+        position?: number;
+        start_date?: string | null;
+        due_date?: string | null;
+      };
+    }) => {
+      const { data } = await api.patch<Task>(`/tasks/${taskId}/`, payload);
+      return data;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: taskKeys.all });
+      queryClient.invalidateQueries({ queryKey: projectKeys.all });
+    },
+  });
+}
+
+export function useBulkOperateTasks(projectId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (payload: {
+      task_ids: string[];
+      action: "update" | "delete";
+      status?: TaskStatus;
+      priority?: TaskPriority;
+      assignee_id?: string;
+    }) => {
+      const { data } = await api.post<{ affected: number }>(
+        `/projects/${projectId}/tasks/bulk/`,
+        payload
+      );
+      return data;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: taskKeys.all });
+      queryClient.invalidateQueries({ queryKey: projectKeys.all });
+    },
+  });
+}
+
 export function useDeleteTask(taskId: string) {
   const queryClient = useQueryClient();
   return useMutation({

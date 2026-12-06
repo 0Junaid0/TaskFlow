@@ -1,9 +1,10 @@
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Archive, ArrowLeft, Plus, Trash2, UserPlus } from "lucide-react";
+import { Archive, Plus, Trash2, UserPlus } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { Link, useNavigate, useParams } from "react-router-dom";
 
+import { ProjectViewNav } from "@/components/layout/ProjectViewNav";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -156,24 +157,7 @@ export function ProjectOverviewPage() {
 
   return (
     <div className="max-w-4xl space-y-6">
-      <div className="space-y-2">
-        <Link
-          to="/projects"
-          className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
-        >
-          <ArrowLeft className="h-4 w-4" />
-          Back to projects
-        </Link>
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <span className="text-xs font-mono text-muted-foreground">{project.key}</span>
-            <h1 className="text-2xl font-bold tracking-tight">{project.name}</h1>
-          </div>
-          <span className="rounded-full bg-primary/10 text-primary px-3 py-1 text-xs font-semibold">
-            {PROJECT_STATUS_LABELS[project.status]}
-          </span>
-        </div>
-      </div>
+      <ProjectViewNav projectId={projectId} />
 
       {isArchived && (
         <Alert>This project is archived and read-only. Restore it below to resume work.</Alert>
