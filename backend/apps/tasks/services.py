@@ -7,6 +7,9 @@ from django.utils import timezone
 from rest_framework.exceptions import PermissionDenied, ValidationError
 
 from apps.audit.services import log_audit_event
+from apps.collaboration.realtime import broadcast_to_group, project_group_name
+from apps.notifications.models import Notification
+from apps.notifications.services import notify_user
 from apps.projects.models import Project
 from apps.workspaces.models import Workspace, WorkspaceMember
 from apps.workspaces.permissions import CONTRIBUTOR_ROLES
@@ -86,6 +89,20 @@ def _sync_assignees(task: Task, assignee_ids: list, actor) -> None:
     ]
     if to_create:
         TaskAssignee.objects.bulk_create(to_create)
+        actor_name = actor.full_name or actor.email
+        for link in TaskAssignee.objects.filter(
+            task=task, user_id__in=[c.user_id for c in to_create]
+        ).select_related("user"):
+            notify_user(
+                recipient=link.user,
+                actor=actor,
+                workspace=task.project.workspace,
+                event_type=Notification.EventType.TASK_ASSIGNED,
+                title=f'{actor_name} assigned you to "{task.title}"',
+                message=f"Project: {task.project.name}",
+                target_type="Task",
+                target_id=str(task.id),
+            )
 
 
 def _sync_labels(task: Task, label_ids: list) -> None:
@@ -198,6 +215,11 @@ def create_task(
         metadata={"project_id": str(project.id), "title": task.title},
         request=request,
     )
+    broadcast_to_group(
+        project_group_name(project.id),
+        "task.updated",
+        {"task_id": str(task.id), "action": "created"},
+    )
     return task
 
 
@@ -274,9 +296,25 @@ def update_task(
 
     if "status" in data:
         _recalculate_project_progress(task.project)
+        if data["status"] == Task.Status.DONE and task.reporter:
+            actor_name = actor_membership.user.full_name or actor_membership.user.email
+            notify_user(
+                recipient=task.reporter,
+                actor=actor_membership.user,
+                workspace=task.project.workspace,
+                event_type=Notification.EventType.TASK_COMPLETED,
+                title=f'{actor_name} completed "{task.title}"',
+                target_type="Task",
+                target_id=str(task.id),
+            )
 
     if changes:
         _log_task_activity(task, actor_membership.user, "task.updated", changes)
+        broadcast_to_group(
+            project_group_name(task.project_id),
+            "task.updated",
+            {"task_id": str(task.id), "action": "updated"},
+        )
     return task
 
 
