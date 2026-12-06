@@ -1,6 +1,7 @@
 from django.urls import path
 
 from apps.projects.views import WorkspaceProjectListCreateView
+from apps.tasks.views import WorkspaceLabelDeleteView, WorkspaceLabelListCreateView
 
 from .views import (
     AcceptInvitationView,
@@ -58,5 +59,15 @@ urlpatterns = [
         "<uuid:workspace_id>/projects/",
         WorkspaceProjectListCreateView.as_view(),
         name="workspace-projects",
+    ),
+    path(
+        "<uuid:workspace_id>/labels/",
+        WorkspaceLabelListCreateView.as_view(),
+        name="workspace-labels",
+    ),
+    path(
+        "<uuid:workspace_id>/labels/<uuid:label_id>/",
+        WorkspaceLabelDeleteView.as_view(),
+        name="workspace-label-delete",
     ),
 ]

@@ -1,5 +1,7 @@
 from django.urls import path
 
+from apps.tasks.views import ProjectTaskBulkView, ProjectTaskListCreateView
+
 from .views import (
     ProjectActivityListView,
     ProjectArchiveView,
@@ -23,5 +25,15 @@ urlpatterns = [
         "<uuid:project_id>/activity/",
         ProjectActivityListView.as_view(),
         name="project-activity",
+    ),
+    path(
+        "<uuid:project_id>/tasks/",
+        ProjectTaskListCreateView.as_view(),
+        name="project-tasks",
+    ),
+    path(
+        "<uuid:project_id>/tasks/bulk/",
+        ProjectTaskBulkView.as_view(),
+        name="project-tasks-bulk",
     ),
 ]
