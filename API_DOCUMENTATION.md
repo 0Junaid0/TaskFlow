@@ -23,7 +23,17 @@ OpenAPI 3.0 schema & interactive docs (via `drf-spectacular`):
   - `POST /api/v1/auth/password/change/` — Change password for authenticated user
   - `GET / PATCH /api/v1/auth/me/` — Retrieve or update user & profile fields
   - `POST /api/v1/auth/me/avatar/` — Upload/replace profile avatar (JPEG/PNG/WebP, ≤ 2 MB)
-- `/api/v1/workspaces/` — Workspace CRUD, switching, members, invitations, settings, activity
+- `/api/v1/workspaces/` — Multi-tenant workspaces & RBAC (Implemented in Phase 3)
+  - `GET / POST /api/v1/workspaces/` — List user's workspaces (filterable by `is_archived`, searchable by `search`) / Create workspace
+  - `GET / PATCH / DELETE /api/v1/workspaces/<workspace_id>/` — Workspace detail / update settings / delete (Owner only, requires `confirm_name`)
+  - `POST /api/v1/workspaces/<workspace_id>/archive/` & `/unarchive/` — Archive / restore workspace (Owner/Admin)
+  - `GET /api/v1/workspaces/<workspace_id>/members/` — List members
+  - `PATCH / DELETE /api/v1/workspaces/<workspace_id>/members/<member_id>/` — Change role / remove member (or leave workspace)
+  - `GET / POST /api/v1/workspaces/<workspace_id>/invitations/` — List or create invitations (Owner/Admin)
+  - `DELETE /api/v1/workspaces/<workspace_id>/invitations/<invitation_id>/` — Revoke pending invitation
+  - `GET /api/v1/workspaces/invitations/mine/` — List pending invitations for authenticated user
+  - `POST /api/v1/workspaces/invitations/accept/` & `/reject/` — Accept or decline invitation
+  - `GET /api/v1/workspaces/<workspace_id>/activity/` — Paginated workspace audit activity feed
 - `/api/v1/projects/` — Project CRUD, members, status updates, activity
 - `/api/v1/tasks/` — Task CRUD, subtasks, assignees, labels, dependencies, time entries, bulk operations
 - `/api/v1/collaboration/` — Comments, attachments, activity feeds
