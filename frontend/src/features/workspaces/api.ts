@@ -116,7 +116,7 @@ export function useDeleteWorkspace(workspaceId: string) {
   });
 }
 
-export function useWorkspaceMembers(workspaceId: string | undefined) {
+export function useWorkspaceMembers(workspaceId: string | null | undefined) {
   return useQuery({
     queryKey: workspaceKeys.members(workspaceId ?? ""),
     enabled: Boolean(workspaceId),

@@ -271,7 +271,7 @@ export function useTaskActivity(taskId: string | undefined) {
   });
 }
 
-export function useWorkspaceLabels(workspaceId: string | undefined) {
+export function useWorkspaceLabels(workspaceId: string | null | undefined) {
   return useQuery({
     queryKey: taskKeys.labels(workspaceId ?? ""),
     enabled: Boolean(workspaceId),
