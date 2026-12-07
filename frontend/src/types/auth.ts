@@ -5,13 +5,17 @@ export interface UserProfile {
   timezone: string;
 }
 
+export type PlatformRole = "standard_user" | "platform_admin";
+
 export interface User {
   id: string;
   email: string;
   first_name: string;
   last_name: string;
   full_name: string;
+  platform_role?: PlatformRole;
   is_email_verified: boolean;
+  is_suspended?: boolean;
   created_at: string;
   profile: UserProfile | null;
 }

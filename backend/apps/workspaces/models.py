@@ -24,6 +24,9 @@ class Workspace(UUIDTimeStampedModel):
     )
     is_archived = models.BooleanField(default=False, db_index=True)
     archived_at = models.DateTimeField(null=True, blank=True)
+    is_suspended = models.BooleanField(default=False, db_index=True)
+    suspended_at = models.DateTimeField(null=True, blank=True)
+    suspended_reason = models.CharField(max_length=500, blank=True)
     settings = models.JSONField(default=dict, blank=True)
 
     class Meta:

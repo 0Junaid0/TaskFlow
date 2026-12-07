@@ -31,7 +31,9 @@ class UserSerializer(serializers.ModelSerializer):
             "first_name",
             "last_name",
             "full_name",
+            "platform_role",
             "is_email_verified",
+            "is_suspended",
             "created_at",
             "profile",
         ]

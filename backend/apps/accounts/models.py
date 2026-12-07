@@ -31,6 +31,7 @@ class UserManager(BaseUserManager):
         extra_fields.setdefault("is_superuser", True)
         extra_fields.setdefault("is_active", True)
         extra_fields.setdefault("is_email_verified", True)
+        extra_fields.setdefault("platform_role", User.PlatformRole.PLATFORM_ADMIN)
 
         if not extra_fields.get("is_staff"):
             raise ValueError("Superuser must have is_staff=True.")
@@ -42,13 +43,26 @@ class UserManager(BaseUserManager):
 class User(AbstractBaseUser, PermissionsMixin):
     """Custom user model using UUID primary key and email authentication."""
 
+    class PlatformRole(models.TextChoices):
+        STANDARD_USER = "standard_user", "Standard User"
+        PLATFORM_ADMIN = "platform_admin", "Platform Administrator"
+
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     email = models.EmailField(unique=True, max_length=255)
     first_name = models.CharField(max_length=150, blank=True)
     last_name = models.CharField(max_length=150, blank=True)
+    platform_role = models.CharField(
+        max_length=32,
+        choices=PlatformRole.choices,
+        default=PlatformRole.STANDARD_USER,
+        db_index=True,
+    )
     is_active = models.BooleanField(default=True)
     is_staff = models.BooleanField(default=False)
     is_email_verified = models.BooleanField(default=False)
+    is_suspended = models.BooleanField(default=False, db_index=True)
+    suspended_at = models.DateTimeField(null=True, blank=True)
+    suspended_reason = models.CharField(max_length=500, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
