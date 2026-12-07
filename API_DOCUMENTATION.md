@@ -23,6 +23,13 @@ OpenAPI 3.0 schema & interactive docs (via `drf-spectacular`):
   - `POST /api/v1/auth/password/change/` — Change password for authenticated user
   - `GET / PATCH /api/v1/auth/me/` — Retrieve or update user & profile fields
   - `POST /api/v1/auth/me/avatar/` — Upload/replace profile avatar (JPEG/PNG/WebP, ≤ 2 MB)
+- `/api/v1/platform/` — Platform Administration (`IsPlatformAdmin`, fully audited)
+  - `GET /api/v1/platform/analytics/` — Platform-wide user/workspace/project/task/audit metrics
+  - `GET /api/v1/platform/users/` — Paginated user directory with search & suspension/role filters
+  - `POST /api/v1/platform/users/<user_id>/suspend/` & `/reactivate/` — Suspend (revokes all sessions) or reactivate user
+  - `GET /api/v1/platform/workspaces/` — All workspaces summary
+  - `POST /api/v1/platform/workspaces/<workspace_id>/suspend/` & `/reactivate/` — Suspend or reactivate workspace
+  - `GET /api/v1/platform/audit-logs/` — Filterable platform-wide audit trail
 - `/api/v1/workspaces/` — Multi-tenant workspaces & RBAC (Implemented in Phase 3)
   - `GET / POST /api/v1/workspaces/` — List user's workspaces (filterable by `is_archived`, searchable by `search`) / Create workspace
   - `GET / PATCH / DELETE /api/v1/workspaces/<workspace_id>/` — Workspace detail / update settings / delete (Owner only, requires `confirm_name`)

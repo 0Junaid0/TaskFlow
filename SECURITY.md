@@ -6,6 +6,9 @@
 - Never log passwords, secrets, or tokens.
 
 ## 2. Multi-Tenant Isolation & RBAC
+- Platform roles (`platform_admin`, `standard_user`) are strictly separated from workspace roles; Platform Administrators are never implicitly Workspace Owners.
+- Suspended user accounts are immediately rejected in `TaskFlowJWTAuthentication` and WebSocket `JWTAuthMiddleware`, and all refresh tokens are revoked on suspension.
+- Suspended workspaces reject all non-admin mutations (`403`).
 - Every workspace-scoped query filters by verified `WorkspaceMember` membership for `request.user`.
 - Client-supplied `workspace_id` values are never trusted without verifying active membership and role permissions.
 - Role hierarchy: `Owner` > `Admin` > `Project Manager` > `Member` > `Guest`.
