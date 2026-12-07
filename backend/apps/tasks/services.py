@@ -10,7 +10,7 @@ from apps.audit.services import log_audit_event
 from apps.collaboration.realtime import broadcast_to_group, project_group_name
 from apps.notifications.models import Notification
 from apps.notifications.services import notify_user
-from apps.projects.models import Project
+from apps.projects.models import Project, ProjectMember
 from apps.workspaces.models import Workspace, WorkspaceMember
 from apps.workspaces.permissions import CONTRIBUTOR_ROLES
 
@@ -94,15 +94,21 @@ def _sync_assignees(
             raise PermissionDenied(
                 "Members cannot assign tasks to other users unless permitted by project policy."
             )
-        valid_ids = set(
-            WorkspaceMember.objects.filter(
-                workspace_id=task.project.workspace_id,
+        # Tasks can ONLY be assigned to team members added to this project
+        # (or the project creator / assigned project manager).
+        eligible_ids = set(
+            ProjectMember.objects.filter(
+                project_id=task.project_id,
                 user_id__in=unique_ids,
             ).values_list("user_id", flat=True)
         )
-        if len(valid_ids) != len(unique_ids):
+        if task.project.created_by_id in unique_ids:
+            eligible_ids.add(task.project.created_by_id)
+        if task.project.manager_id in unique_ids:
+            eligible_ids.add(task.project.manager_id)
+        if len(eligible_ids) != len(unique_ids):
             raise ValidationError(
-                {"assignee_ids": ["All assignees must be active members of this workspace."]}
+                {"assignee_ids": ["All assignees must be team members assigned to this project."]}
             )
     TaskAssignee.objects.filter(task=task).exclude(user_id__in=unique_ids).delete()
     existing_ids = set(TaskAssignee.objects.filter(task=task).values_list("user_id", flat=True))
@@ -298,6 +304,7 @@ def update_task(
         task.description = data["description"].strip()
         updated_fields.append("description")
 
+    old_status = task.status
     for field in ("status", "priority", "position", "start_date", "due_date", "estimated_hours"):
         if field in data:
             old_val = getattr(task, field)
@@ -339,17 +346,37 @@ def update_task(
 
     if "status" in data:
         _recalculate_project_progress(task.project)
-        if data["status"] == Task.Status.DONE and task.reporter and user:
+        if data["status"] == Task.Status.DONE and old_status != Task.Status.DONE and user:
             actor_name = user.full_name or user.email
-            notify_user(
-                recipient=task.reporter,
+            _log_task_activity(
+                task,
+                user,
+                "task.completed",
+                {"completed_by": actor_name, "completed_by_email": user.email},
+            )
+            log_audit_event(
+                action="task.completed",
                 actor=user,
-                workspace=task.project.workspace,
-                event_type=Notification.EventType.TASK_COMPLETED,
-                title=f'{actor_name} completed "{task.title}"',
+                workspace_id=task.project.workspace_id,
                 target_type="Task",
                 target_id=str(task.id),
+                metadata={
+                    "project_id": str(task.project_id),
+                    "title": task.title,
+                    "completed_by": actor_name,
+                },
+                request=request,
             )
+            if task.reporter:
+                notify_user(
+                    recipient=task.reporter,
+                    actor=user,
+                    workspace=task.project.workspace,
+                    event_type=Notification.EventType.TASK_COMPLETED,
+                    title=f'{actor_name} completed "{task.title}"',
+                    target_type="Task",
+                    target_id=str(task.id),
+                )
 
     if changes:
         _log_task_activity(task, user, "task.updated", changes)

@@ -1,4 +1,15 @@
-import { ArrowLeft, Clock, Copy, Link2, MessageSquare, Paperclip, Plus, Tag, Trash2 } from "lucide-react";
+import {
+  ArrowLeft,
+  CheckCircle2,
+  Clock,
+  Copy,
+  Link2,
+  MessageSquare,
+  Paperclip,
+  Plus,
+  Tag,
+  Trash2,
+} from "lucide-react";
 import { useEffect, useState, type ChangeEvent, type FormEvent } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 
@@ -15,7 +26,7 @@ import {
   useTaskComments,
   useUploadAttachment,
 } from "@/features/collaboration/api";
-import { useProject } from "@/features/projects/api";
+import { useProject, useProjectMembers } from "@/features/projects/api";
 import {
   useAddTaskDependency,
   useCreateTask,
@@ -32,7 +43,7 @@ import {
   useUpdateTask,
   useWorkspaceLabels,
 } from "@/features/tasks/api";
-import { useWorkspace, useWorkspaceMembers } from "@/features/workspaces/api";
+import { useWorkspace } from "@/features/workspaces/api";
 import { extractApiError } from "@/lib/api";
 import {
   TASK_PRIORITY_LABELS,
@@ -62,7 +73,7 @@ export function TaskDetailPage() {
   const project = projectQuery.data;
   const workspaceQuery = useWorkspace(project?.workspace_id);
   const workspace = workspaceQuery.data;
-  const membersQuery = useWorkspaceMembers(project?.workspace_id);
+  const projectMembersQuery = useProjectMembers(task?.project_id);
   const labelsQuery = useWorkspaceLabels(project?.workspace_id);
   const projectTasksQuery = useProjectTasks(task?.project_id);
   const subtasksQuery = useProjectTasks(task?.project_id, { parent_task: taskId });
@@ -125,7 +136,7 @@ export function TaskDetailPage() {
   }
 
   const canEdit = workspace?.current_user_role !== "guest";
-  const members = membersQuery.data?.results ?? [];
+  const members = projectMembersQuery.data?.results ?? [];
   const labels = labelsQuery.data ?? [];
   const subtasks = subtasksQuery.data?.results ?? [];
   const timeEntries = timeEntriesQuery.data?.results ?? [];
@@ -169,7 +180,26 @@ export function TaskDetailPage() {
           Back to {project?.name ?? "project"}
         </Link>
         {canEdit && (
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
+            {task.status !== "done" ? (
+              <Button
+                size="sm"
+                disabled={updateTask.isPending}
+                onClick={() => updateTask.mutate({ status: "done" })}
+              >
+                <CheckCircle2 className="h-3.5 w-3.5 mr-1.5" />
+                Mark Complete
+              </Button>
+            ) : (
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={updateTask.isPending}
+                onClick={() => updateTask.mutate({ status: "in_progress" })}
+              >
+                Reopen
+              </Button>
+            )}
             <Button
               size="sm"
               variant="outline"
@@ -304,26 +334,32 @@ export function TaskDetailPage() {
                 />
               </div>
               <div className="space-y-2">
-                <FormLabel>Assignees</FormLabel>
+                <FormLabel>Assignees (Project Team)</FormLabel>
                 <div className="flex flex-wrap gap-2">
-                  {members.map((m) => {
-                    const checked = assigneeIds.includes(m.user.id);
-                    return (
-                      <button
-                        key={m.user.id}
-                        type="button"
-                        disabled={!canEdit}
-                        onClick={() => toggleId(assigneeIds, m.user.id, setAssigneeIds)}
-                        className={`rounded-full px-2.5 py-1 text-xs border transition-colors ${
-                          checked
-                            ? "border-primary bg-primary text-primary-foreground"
-                            : "border-border bg-background text-muted-foreground"
-                        }`}
-                      >
-                        {m.user.full_name || m.user.email}
-                      </button>
-                    );
-                  })}
+                  {members.length === 0 ? (
+                    <span className="text-xs text-muted-foreground">
+                      Add team members to the project to assign tasks.
+                    </span>
+                  ) : (
+                    members.map((m) => {
+                      const checked = assigneeIds.includes(m.user.id);
+                      return (
+                        <button
+                          key={m.user.id}
+                          type="button"
+                          disabled={!canEdit}
+                          onClick={() => toggleId(assigneeIds, m.user.id, setAssigneeIds)}
+                          className={`rounded-full px-2.5 py-1 text-xs border transition-colors ${
+                            checked
+                              ? "border-primary bg-primary text-primary-foreground"
+                              : "border-border bg-background text-muted-foreground"
+                          }`}
+                        >
+                          {m.user.full_name || m.user.email}
+                        </button>
+                      );
+                    })
+                  )}
                 </div>
               </div>
             </div>
@@ -717,7 +753,9 @@ export function TaskDetailPage() {
                 className="flex items-center justify-between text-sm border-b border-border last:border-0 py-2"
               >
                 <span>
-                  <strong className="font-medium">{item.action}</strong>
+                  <strong className="font-medium">
+                    {item.action === "task.completed" ? "Completed task" : item.action}
+                  </strong>
                   {item.actor_name && (
                     <span className="text-muted-foreground"> by {item.actor_name}</span>
                   )}

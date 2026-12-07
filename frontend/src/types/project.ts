@@ -2,7 +2,7 @@ import type { User } from "@/types/auth";
 
 export type ProjectStatus = "planning" | "active" | "on_hold" | "completed" | "archived";
 export type ProjectPriority = "low" | "medium" | "high" | "urgent";
-export type ProjectMemberRole = "manager" | "contributor" | "viewer";
+export type ProjectMemberRole = "manager" | "contributor" | "viewer" | "guest";
 
 export interface Project {
   id: string;
@@ -50,7 +50,8 @@ export const PROJECT_PRIORITY_LABELS: Record<ProjectPriority, string> = {
 };
 
 export const PROJECT_MEMBER_ROLE_LABELS: Record<ProjectMemberRole, string> = {
-  manager: "Manager",
-  contributor: "Contributor",
+  manager: "Project Manager",
+  contributor: "Member",
   viewer: "Viewer",
+  guest: "Guest",
 };

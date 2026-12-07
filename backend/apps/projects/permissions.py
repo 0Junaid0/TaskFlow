@@ -145,7 +145,15 @@ class HasProjectAccess(BasePermission):
         if project.is_personal:
             return project.personal_owner_id == request.user.id
         if request.method == "PATCH" and getattr(view, "is_project_detail", False):
-            return user_can_edit_project_details(project, request.user)
+            if user_can_edit_project_details(project, request.user):
+                return True
+            # Project managers may update ONLY the `progress` field on project details
+            payload_keys = set(request.data.keys()) if isinstance(request.data, dict) else set()
+            if payload_keys == {"progress"} and user_can_manage_project(
+                project, membership, user=request.user
+            ):
+                return True
+            return False
         if request.method == "DELETE" and getattr(view, "is_project_delete", False):
             return membership is not None and membership.role in ADMIN_ROLES
         return user_can_manage_project(project, membership, user=request.user)

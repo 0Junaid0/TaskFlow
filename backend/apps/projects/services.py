@@ -214,7 +214,12 @@ def update_project(
     _require_project_not_archived(project)
     user = actor_user or (actor_membership.user if actor_membership else None)
     if not user_can_edit_project_details(project, user):
-        raise PermissionDenied("Only the creator of this project can change project details.")
+        is_progress_only = bool(data) and set(data.keys()) == {"progress"}
+        if not (is_progress_only and user_can_manage_project(project, actor_membership, user=user)):
+            raise PermissionDenied(
+                "Only the creator of this project can change project details. "
+                "Project managers may update progress."
+            )
 
     new_start = data.get("start_date", project.start_date)
     new_deadline = data.get("deadline", project.deadline)
@@ -510,6 +515,64 @@ def add_project_member(
         request=request,
     )
     return member
+
+
+@transaction.atomic
+def update_project_member_role(
+    *,
+    project: Project,
+    target_member: ProjectMember,
+    actor_membership: WorkspaceMember,
+    new_role: str,
+    actor_user=None,
+    request=None,
+) -> ProjectMember:
+    _require_workspace_active(project.workspace)
+    _require_project_not_archived(project)
+    if target_member.project_id != project.id:
+        raise ValidationError({"detail": "Member does not belong to this project."})
+
+    user = actor_user or actor_membership.user
+    if not user_can_manage_project(project, actor_membership, user=user):
+        raise PermissionDenied("You do not have permission to update project member roles.")
+
+    target_ws_role = (
+        WorkspaceMember.objects.filter(
+            workspace_id=project.workspace_id,
+            user_id=target_member.user_id,
+        )
+        .values_list("role", flat=True)
+        .first()
+    )
+    is_protected_target = (
+        target_member.user_id == project.created_by_id or target_ws_role in ADMIN_ROLES
+    )
+    if is_protected_target and not user_can_remove_protected_project_member(
+        actor_membership, user=user
+    ):
+        raise PermissionDenied(
+            "Only the workspace owner or a platform administrator can change "
+            "the role of an owner, workspace admin, or the project creator."
+        )
+
+    old_role = target_member.role
+    target_member.role = new_role
+    target_member.save(update_fields=["role", "updated_at"])
+
+    log_audit_event(
+        action="project.member_role_updated",
+        actor=user,
+        workspace_id=project.workspace_id,
+        target_type="Project",
+        target_id=str(project.id),
+        metadata={
+            "user_email": target_member.user.email,
+            "old_role": old_role,
+            "new_role": new_role,
+        },
+        request=request,
+    )
+    return target_member
 
 
 @transaction.atomic

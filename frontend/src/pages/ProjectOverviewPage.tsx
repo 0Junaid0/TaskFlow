@@ -1,5 +1,5 @@
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Archive, Plus, Trash2, UserPlus } from "lucide-react";
+import { Archive, Plus, Search, Trash2, UserPlus } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { Link, useNavigate, useParams } from "react-router-dom";
@@ -19,6 +19,7 @@ import {
   useProjectMembers,
   useRemoveProjectMember,
   useUpdateProject,
+  useUpdateProjectMemberRole,
 } from "@/features/projects/api";
 import { projectFormSchema, type ProjectFormValues } from "@/features/projects/schemas";
 import { useCreateTask, useProjectTasks } from "@/features/tasks/api";
@@ -37,7 +38,7 @@ import {
 
 const STATUS_OPTIONS: ProjectStatus[] = ["planning", "active", "on_hold", "completed"];
 const PRIORITY_OPTIONS: ProjectPriority[] = ["low", "medium", "high", "urgent"];
-const MEMBER_ROLES: ProjectMemberRole[] = ["manager", "contributor", "viewer"];
+const MEMBER_ROLES: ProjectMemberRole[] = ["manager", "contributor", "viewer", "guest"];
 
 export function ProjectOverviewPage() {
   const { projectId = "" } = useParams();
@@ -45,6 +46,7 @@ export function ProjectOverviewPage() {
   const currentUser = useAuthStore((s) => s.user);
   const [selectedUserId, setSelectedUserId] = useState("");
   const [selectedRole, setSelectedRole] = useState<ProjectMemberRole>("contributor");
+  const [teamSearch, setTeamSearch] = useState("");
   const [confirmDeleteName, setConfirmDeleteName] = useState("");
   const [quickTaskTitle, setQuickTaskTitle] = useState("");
 
@@ -62,6 +64,7 @@ export function ProjectOverviewPage() {
   const archiveProject = useArchiveProject(projectId);
   const deleteProject = useDeleteProject(projectId);
   const addMember = useAddProjectMember(projectId);
+  const updateMemberRole = useUpdateProjectMemberRole(projectId);
   const removeMember = useRemoveProjectMember(projectId);
 
   const isOwner = workspace?.current_user_role === "owner";
@@ -122,9 +125,22 @@ export function ProjectOverviewPage() {
   const isArchived = project.status === "archived";
   const projectMembers = projectMembersQuery.data?.results ?? [];
   const memberUserIds = new Set(projectMembers.map((m) => m.user.id));
-  const availableWorkspaceMembers = (workspaceMembersQuery.data?.results ?? []).filter(
-    (wm) => !memberUserIds.has(wm.user.id)
-  );
+  if (project.manager?.id) {
+    memberUserIds.add(project.manager.id);
+  }
+  const normalizedSearch = teamSearch.trim().toLowerCase();
+  const filteredProjectMembers = normalizedSearch
+    ? projectMembers.filter((pm) =>
+        `${pm.user.full_name} ${pm.user.email}`.toLowerCase().includes(normalizedSearch)
+      )
+    : projectMembers;
+  const availableWorkspaceMembers = (workspaceMembersQuery.data?.results ?? [])
+    .filter((wm) => !memberUserIds.has(wm.user.id))
+    .filter(
+      (wm) =>
+        !normalizedSearch ||
+        `${wm.user.full_name} ${wm.user.email}`.toLowerCase().includes(normalizedSearch)
+    );
   const allWorkspaceMembers = workspaceMembersQuery.data?.results ?? [];
   const activity = activityQuery.data?.results ?? [];
 
@@ -343,7 +359,7 @@ export function ProjectOverviewPage() {
                   type="number"
                   min={0}
                   max={100}
-                  disabled={!canEditDetails || isArchived}
+                  disabled={(!canEditDetails && !canManage) || isArchived}
                   {...form.register("progress")}
                 />
               </div>
@@ -354,6 +370,17 @@ export function ProjectOverviewPage() {
                 {updateProject.isPending ? "Saving..." : "Save changes"}
               </Button>
             )}
+            {!canEditDetails && canManage && !isArchived && (
+              <Button
+                type="button"
+                disabled={updateProject.isPending}
+                onClick={() =>
+                  updateProject.mutate({ progress: Number(form.getValues("progress")) })
+                }
+              >
+                {updateProject.isPending ? "Updating..." : "Update progress"}
+              </Button>
+            )}
           </form>
         </CardContent>
       </Card>
@@ -361,9 +388,23 @@ export function ProjectOverviewPage() {
       <Card>
         <CardHeader>
           <CardTitle>Project team ({projectMembers.length})</CardTitle>
-          <CardDescription>Workspace members assigned to this project.</CardDescription>
+          <CardDescription>
+            Workspace members assigned to this project. Assigned project managers are included
+            automatically.
+          </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
+          <div className="relative">
+            <Search className="h-4 w-4 text-muted-foreground absolute left-3 top-3" />
+            <Input
+              aria-label="Search project team"
+              placeholder="Search team members or people to add..."
+              value={teamSearch}
+              onChange={(e) => setTeamSearch(e.target.value)}
+              className="pl-9"
+            />
+          </div>
+
           {canManage && !isArchived && availableWorkspaceMembers.length > 0 && (
             <div className="flex flex-col sm:flex-row gap-2">
               <select
@@ -405,22 +446,26 @@ export function ProjectOverviewPage() {
           {addMember.isError && (
             <Alert variant="destructive">{extractApiError(addMember.error)}</Alert>
           )}
+          {updateMemberRole.isError && (
+            <Alert variant="destructive">{extractApiError(updateMemberRole.error)}</Alert>
+          )}
           {removeMember.isError && (
             <Alert variant="destructive">{extractApiError(removeMember.error)}</Alert>
           )}
 
           <div className="space-y-2">
-            {projectMembers.map((pm) => {
+            {filteredProjectMembers.map((pm) => {
               const isProtected =
                 pm.user.id === project.created_by_id ||
                 pm.workspace_role === "owner" ||
                 pm.workspace_role === "admin";
-              const showRemove = canManage && !isArchived && (!isProtected || canRemoveProtected);
+              const canModifyMember =
+                canManage && !isArchived && (!isProtected || canRemoveProtected);
 
               return (
                 <div
                   key={pm.id}
-                  className="flex items-center justify-between rounded-md border border-border p-3 text-sm"
+                  className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 rounded-md border border-border p-3 text-sm"
                 >
                   <div>
                     <p className="font-medium">{pm.user.full_name || pm.user.email}</p>
@@ -428,16 +473,38 @@ export function ProjectOverviewPage() {
                       {pm.user.email} · {PROJECT_MEMBER_ROLE_LABELS[pm.role]}
                     </p>
                   </div>
-                  {showRemove && (
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      onClick={() => removeMember.mutate(pm.id)}
-                      disabled={removeMember.isPending}
-                    >
-                      Remove
-                    </Button>
-                  )}
+                  <div className="flex items-center gap-2">
+                    {canModifyMember && (
+                      <select
+                        aria-label={`Project role for ${pm.user.email}`}
+                        value={pm.role}
+                        disabled={updateMemberRole.isPending}
+                        onChange={(e) =>
+                          updateMemberRole.mutate({
+                            memberId: pm.id,
+                            role: e.target.value as ProjectMemberRole,
+                          })
+                        }
+                        className="h-8 rounded-md border border-border bg-background px-2 text-xs"
+                      >
+                        {MEMBER_ROLES.map((r) => (
+                          <option key={r} value={r}>
+                            {PROJECT_MEMBER_ROLE_LABELS[r]}
+                          </option>
+                        ))}
+                      </select>
+                    )}
+                    {canModifyMember && (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => removeMember.mutate(pm.id)}
+                        disabled={removeMember.isPending}
+                      >
+                        Remove
+                      </Button>
+                    )}
+                  </div>
                 </div>
               );
             })}

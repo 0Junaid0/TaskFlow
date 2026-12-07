@@ -33,6 +33,7 @@ class TestTaskLifecycleAndFeatures:
         WorkspaceMemberFactory(workspace=ws, user=owner, role=WorkspaceMember.Role.OWNER)
         WorkspaceMemberFactory(workspace=ws, user=dev, role=WorkspaceMember.Role.MEMBER)
         project = ProjectFactory(workspace=ws, name="Backend", key="BE", created_by=owner)
+        ProjectMemberFactory(project=project, user=dev, role=ProjectMember.Role.CONTRIBUTOR)
 
         api_client.force_authenticate(user=owner)
 

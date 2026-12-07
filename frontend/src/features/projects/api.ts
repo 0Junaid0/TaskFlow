@@ -161,6 +161,23 @@ export function useAddProjectMember(projectId: string) {
   });
 }
 
+export function useUpdateProjectMemberRole(projectId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ memberId, role }: { memberId: string; role: ProjectMemberRole }) => {
+      const { data } = await api.patch<ProjectMember>(
+        `/projects/${projectId}/members/${memberId}/`,
+        { role }
+      );
+      return data;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: projectKeys.members(projectId) });
+      queryClient.invalidateQueries({ queryKey: projectKeys.activity(projectId) });
+    },
+  });
+}
+
 export function useRemoveProjectMember(projectId: string) {
   const queryClient = useQueryClient();
   return useMutation({

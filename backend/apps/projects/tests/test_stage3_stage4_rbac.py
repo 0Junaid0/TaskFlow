@@ -286,3 +286,105 @@ class TestStage4TaskPoliciesAndBlockedStatus:
             ).status_code
             == 200
         )
+
+    def test_pm_progress_only_project_team_assignees_role_update_and_completion_log(
+        self, api_client
+    ):
+        owner = UserFactory(email="c6_owner@example.com")
+        pm = UserFactory(email="c6_pm@example.com")
+        team_member = UserFactory(email="c6_member@example.com")
+        non_project_member = UserFactory(email="c6_other@example.com")
+
+        ws = WorkspaceFactory(name="Workflow Co", created_by=owner)
+        WorkspaceMemberFactory(workspace=ws, user=owner, role=WorkspaceMember.Role.OWNER)
+        WorkspaceMemberFactory(workspace=ws, user=pm, role=WorkspaceMember.Role.PROJECT_MANAGER)
+        WorkspaceMemberFactory(workspace=ws, user=team_member, role=WorkspaceMember.Role.MEMBER)
+        WorkspaceMemberFactory(
+            workspace=ws, user=non_project_member, role=WorkspaceMember.Role.MEMBER
+        )
+
+        # Owner creates project assigning pm as manager -> pm is auto-added to ProjectMember
+        api_client.force_authenticate(user=owner)
+        p_resp = api_client.post(
+            reverse("workspace-projects", kwargs={"workspace_id": ws.id}),
+            {"name": "Release 1", "key": "REL", "manager_id": str(pm.id)},
+            format="json",
+        )
+        assert p_resp.status_code == 201
+        project_id = p_resp.json()["id"]
+        assert ProjectMember.objects.filter(project_id=project_id, user=pm).exists()
+
+        # Add team_member to project team
+        add_resp = api_client.post(
+            reverse("project-members", kwargs={"project_id": project_id}),
+            {"user_id": str(team_member.id), "role": ProjectMember.Role.CONTRIBUTOR},
+            format="json",
+        )
+        assert add_resp.status_code == 201
+        tm_id = add_resp.json()["id"]
+
+        # PM can update project progress (200) but NOT project name (403)
+        api_client.force_authenticate(user=pm)
+        assert (
+            api_client.patch(
+                reverse("project-detail", kwargs={"project_id": project_id}),
+                {"progress": 70},
+                format="json",
+            ).status_code
+            == 200
+        )
+        assert (
+            api_client.patch(
+                reverse("project-detail", kwargs={"project_id": project_id}),
+                {"name": "PM Rename", "progress": 80},
+                format="json",
+            ).status_code
+            == 403
+        )
+
+        # PM can update team_member's project role (PATCH /members/<id>/)
+        role_resp = api_client.patch(
+            reverse(
+                "project-member-remove",
+                kwargs={"project_id": project_id, "member_id": tm_id},
+            ),
+            {"role": ProjectMember.Role.VIEWER},
+            format="json",
+        )
+        assert role_resp.status_code == 200
+        assert role_resp.json()["role"] == ProjectMember.Role.VIEWER
+
+        # Assigning a task to a workspace user NOT in the project team is rejected (400)
+        assert (
+            api_client.post(
+                reverse("project-tasks", kwargs={"project_id": project_id}),
+                {"title": "Bad assign", "assignee_ids": [str(non_project_member.id)]},
+                format="json",
+            ).status_code
+            == 400
+        )
+
+        # Assigning to team_member succeeds, and marking Done logs task.completed with actor
+        t_resp = api_client.post(
+            reverse("project-tasks", kwargs={"project_id": project_id}),
+            {"title": "Ship release", "assignee_ids": [str(team_member.id)]},
+            format="json",
+        )
+        assert t_resp.status_code == 201
+        task_id = t_resp.json()["id"]
+
+        api_client.force_authenticate(user=team_member)
+        assert (
+            api_client.patch(
+                reverse("task-detail", kwargs={"task_id": task_id}),
+                {"status": Task.Status.DONE},
+                format="json",
+            ).status_code
+            == 200
+        )
+        act_resp = api_client.get(reverse("task-activity", kwargs={"task_id": task_id}))
+        completed_entries = [
+            item for item in act_resp.json()["results"] if item["action"] == "task.completed"
+        ]
+        assert len(completed_entries) == 1
+        assert completed_entries[0]["actor_email"] == "c6_member@example.com"

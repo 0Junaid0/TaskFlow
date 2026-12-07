@@ -24,6 +24,7 @@ from .serializers import (
     ProjectInvitationSerializer,
     ProjectInvitationTokenSerializer,
     ProjectMemberAddSerializer,
+    ProjectMemberRoleUpdateSerializer,
     ProjectMemberSerializer,
     ProjectSerializer,
     ProjectUpdateSerializer,
@@ -215,6 +216,30 @@ class ProjectMemberListAddView(APIView):
 
 class ProjectMemberRemoveView(APIView):
     permission_classes = [IsAuthenticated, IsProjectWorkspaceMember, HasProjectAccess]
+
+    @extend_schema(
+        tags=["projects"],
+        summary="Update a project member's role",
+        request=ProjectMemberRoleUpdateSerializer,
+        responses={200: ProjectMemberSerializer},
+    )
+    def patch(self, request, project_id, member_id):
+        target = get_object_or_404(
+            ProjectMember.objects.select_related("user", "user__profile", "project"),
+            id=member_id,
+            project=request.project,
+        )
+        serializer = ProjectMemberRoleUpdateSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        updated = services.update_project_member_role(
+            project=request.project,
+            target_member=target,
+            actor_membership=request.workspace_membership,
+            new_role=serializer.validated_data["role"],
+            actor_user=request.user,
+            request=request,
+        )
+        return Response(ProjectMemberSerializer(updated, context={"request": request}).data)
 
     @extend_schema(
         tags=["projects"],

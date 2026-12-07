@@ -156,5 +156,9 @@ class ProjectMemberAddSerializer(serializers.Serializer):
     )
 
 
+class ProjectMemberRoleUpdateSerializer(serializers.Serializer):
+    role = serializers.ChoiceField(choices=ProjectMember.Role.choices)
+
+
 class ProjectActivitySerializer(WorkspaceActivitySerializer):
     pass
