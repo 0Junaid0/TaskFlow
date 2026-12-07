@@ -60,7 +60,8 @@ OpenAPI 3.0 schema & interactive docs (via `drf-spectacular`):
   - `GET /api/v1/notifications/` & `GET /api/v1/notifications/unread-count/`
   - `POST /api/v1/notifications/<notification_id>/read/` & `POST /api/v1/notifications/read-all/`
   - `GET / PATCH /api/v1/notifications/preferences/`
-- `/api/v1/analytics/` — Dashboard KPIs, workload, status/priority distributions
+- `/api/v1/analytics/` — Workspace & project analytics (Implemented in Phase 8)
+  - `GET /api/v1/analytics/workspaces/<workspace_id>/dashboard/` (optional `?project_id=<uuid>`) — Real DB KPIs, 7-day trend, status/priority counts, project progress, and team workload
 - `/api/v1/ai/` — AI task generation, suggestions, summaries, reports, history
 - `/api/v1/health/` — Liveness and readiness health check
 

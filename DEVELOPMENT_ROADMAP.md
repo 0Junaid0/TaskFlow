@@ -14,9 +14,9 @@
    - Drag-and-drop Kanban (`dnd-kit`) with PostgreSQL persistence, sortable/filterable inline-editable List view with pagination & bulk actions, Calendar view (Month/Week + due-date rescheduling), Timeline view (dependencies + scheduling conflict detection), shared Project View navigation tabs.
 7. **Phase 7: Collaboration & Notifications** (Complete)
    - Task comments with workspace-scoped `@email` mentions, validated file attachments, JWT-authenticated Django Channels WebSockets, in-app & Celery async email notifications, notification preferences, Notifications center & Task Comments/Attachments UI.
-8. **Phase 8: Analytics** (Next)
-   - Real-time DB-backed KPIs, team workload, priority/status charts (`Recharts`).
-9. **Phase 9: AI Assistant**
+8. **Phase 8: Analytics** (Complete)
+   - Real DB-backed KPIs (projects, tasks, overdue, assigned, weekly completion rate & 7-day trend), team workload, project progress, status/priority breakdowns, Recharts Analytics Dashboard UI.
+9. **Phase 9: AI Assistant** (Next)
    - Provider abstraction, task generation (with user review), priority/description suggestions, progress summaries, deadline risk detection, weekly reports.
 10. **Phase 10: Testing, Optimization & Deployment**
     - ≥80% backend coverage, Playwright E2E, query & bundle optimization, production Docker/CI hardening.
