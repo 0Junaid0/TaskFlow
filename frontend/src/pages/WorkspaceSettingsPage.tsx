@@ -15,6 +15,7 @@ import {
   useInviteMember,
   useRemoveMember,
   useRevokeInvitation,
+  useTransferOwnership,
   useUpdateMemberRole,
   useUpdateWorkspace,
   useWorkspace,
@@ -48,6 +49,8 @@ export function WorkspaceSettingsPage() {
   const activeWorkspaceId = useWorkspaceStore((s) => s.activeWorkspaceId);
   const setActiveWorkspaceId = useWorkspaceStore((s) => s.setActiveWorkspaceId);
   const [confirmDeleteName, setConfirmDeleteName] = useState("");
+  const [transferMemberId, setTransferMemberId] = useState("");
+  const [confirmTransferName, setConfirmTransferName] = useState("");
 
   const workspaceQuery = useWorkspace(workspaceId);
   const workspace = workspaceQuery.data;
@@ -61,6 +64,7 @@ export function WorkspaceSettingsPage() {
   const updateWorkspace = useUpdateWorkspace(workspaceId);
   const archiveWorkspace = useArchiveWorkspace(workspaceId);
   const deleteWorkspace = useDeleteWorkspace(workspaceId);
+  const transferOwnership = useTransferOwnership(workspaceId);
   const inviteMember = useInviteMember(workspaceId);
   const revokeInvitation = useRevokeInvitation(workspaceId);
   const updateMemberRole = useUpdateMemberRole(workspaceId);
@@ -432,6 +436,65 @@ export function WorkspaceSettingsPage() {
                 {workspace.is_archived ? "Unarchive" : "Archive"}
               </Button>
             </div>
+
+            {isOwner && (
+              <div className="border-t border-border pt-4 space-y-3">
+                <div>
+                  <p className="font-medium text-sm">Transfer workspace ownership</p>
+                  <p className="text-xs text-muted-foreground">
+                    Select a member and type <strong>{workspace.name}</strong> to transfer
+                    ownership (your role becomes Admin).
+                  </p>
+                </div>
+                {transferOwnership.isError && (
+                  <Alert variant="destructive">{extractApiError(transferOwnership.error)}</Alert>
+                )}
+                {transferOwnership.isSuccess && (
+                  <Alert variant="success">Ownership transferred.</Alert>
+                )}
+                <div className="flex flex-col sm:flex-row gap-2">
+                  <select
+                    aria-label="New owner member"
+                    value={transferMemberId}
+                    onChange={(e) => setTransferMemberId(e.target.value)}
+                    className="h-10 rounded-md border border-border bg-background px-3 text-sm"
+                  >
+                    <option value="">Select member...</option>
+                    {members
+                      .filter((m) => m.user.id !== currentUser?.id)
+                      .map((m) => (
+                        <option key={m.id} value={m.id}>
+                          {m.user.full_name || m.user.email}
+                        </option>
+                      ))}
+                  </select>
+                  <Input
+                    aria-label="Confirm workspace name for transfer"
+                    placeholder={workspace.name}
+                    value={confirmTransferName}
+                    onChange={(e) => setConfirmTransferName(e.target.value)}
+                  />
+                  <Button
+                    variant="outline"
+                    disabled={
+                      !transferMemberId ||
+                      confirmTransferName !== workspace.name ||
+                      transferOwnership.isPending
+                    }
+                    onClick={async () => {
+                      await transferOwnership.mutateAsync({
+                        member_id: transferMemberId,
+                        confirm_name: confirmTransferName,
+                      });
+                      setTransferMemberId("");
+                      setConfirmTransferName("");
+                    }}
+                  >
+                    Transfer ownership
+                  </Button>
+                </div>
+              </div>
+            )}
 
             {isOwner && (
               <div className="border-t border-border pt-4 space-y-3">

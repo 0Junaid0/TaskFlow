@@ -3,12 +3,14 @@ import {
   Bell,
   Building2,
   FolderKanban,
+  FolderLock,
   LayoutDashboard,
   Layers,
   LogOut,
   Menu,
   Moon,
   Settings,
+  ShieldCheck,
   Sun,
   User as UserIcon,
 } from "lucide-react";
@@ -23,6 +25,7 @@ import { cn } from "@/lib/utils";
 import { useAuthStore } from "@/stores/authStore";
 import { useUiStore } from "@/stores/uiStore";
 import { useWorkspaceStore } from "@/stores/workspaceStore";
+import { WORKSPACE_ROLE_LABELS } from "@/types/workspace";
 
 export function AppLayout() {
   const navigate = useNavigate();
@@ -58,14 +61,33 @@ export function AppLayout() {
     navigate("/login", { replace: true });
   };
 
+  const activeWorkspace = useMemo(
+    () => workspaces.find((w) => w.id === activeWorkspaceId) ?? null,
+    [workspaces, activeWorkspaceId]
+  );
+  const activeRole = activeWorkspace?.current_user_role ?? null;
+  const isGuest = activeRole === "guest";
+  const isAdminOrOwner = activeRole === "owner" || activeRole === "admin";
+  const isPlatformAdmin = user?.platform_role === "platform_admin";
+
   const navItems = [
     { to: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
+    { to: "/personal", label: "Personal", icon: FolderLock },
     { to: "/projects", label: "Projects", icon: FolderKanban },
-    { to: "/analytics", label: "Analytics", icon: BarChart3 },
+    ...(!isGuest ? [{ to: "/analytics", label: "Analytics", icon: BarChart3 }] : []),
     { to: "/workspaces", label: "Workspaces", icon: Building2 },
     { to: "/notifications", label: "Notifications", icon: Bell },
-    ...(activeWorkspaceId
-      ? [{ to: `/workspaces/${activeWorkspaceId}/settings`, label: "Workspace Settings", icon: Settings }]
+    ...(activeWorkspaceId && isAdminOrOwner
+      ? [
+          {
+            to: `/workspaces/${activeWorkspaceId}/settings`,
+            label: "Workspace Settings",
+            icon: Settings,
+          },
+        ]
+      : []),
+    ...(isPlatformAdmin
+      ? [{ to: "/platform-admin", label: "Platform Admin", icon: ShieldCheck }]
       : []),
     { to: "/profile", label: "Profile", icon: UserIcon },
   ];
@@ -132,18 +154,25 @@ export function AppLayout() {
         <header className="h-14 border-b border-border px-6 flex items-center justify-between gap-4">
           <div className="flex items-center gap-2 min-w-0">
             {workspaces.length > 0 ? (
-              <select
-                aria-label="Active workspace"
-                value={activeWorkspaceId ?? ""}
-                onChange={(e) => setActiveWorkspaceId(e.target.value)}
-                className="h-9 max-w-xs rounded-md border border-border bg-background px-3 text-sm font-medium truncate"
-              >
-                {workspaces.map((ws) => (
-                  <option key={ws.id} value={ws.id}>
-                    {ws.name}
-                  </option>
-                ))}
-              </select>
+              <>
+                <select
+                  aria-label="Active workspace"
+                  value={activeWorkspaceId ?? ""}
+                  onChange={(e) => setActiveWorkspaceId(e.target.value)}
+                  className="h-9 max-w-xs rounded-md border border-border bg-background px-3 text-sm font-medium truncate"
+                >
+                  {workspaces.map((ws) => (
+                    <option key={ws.id} value={ws.id}>
+                      {ws.name}
+                    </option>
+                  ))}
+                </select>
+                {activeRole && (
+                  <span className="hidden md:inline-block rounded-full bg-muted px-2.5 py-0.5 text-xs font-medium text-muted-foreground">
+                    {WORKSPACE_ROLE_LABELS[activeRole]}
+                  </span>
+                )}
+              </>
             ) : (
               <Link to="/workspaces" className="text-sm text-primary hover:underline">
                 Create your first workspace

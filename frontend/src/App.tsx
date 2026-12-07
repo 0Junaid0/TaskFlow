@@ -11,6 +11,8 @@ import { ForgotPasswordPage } from "@/pages/ForgotPasswordPage";
 import { LandingPage } from "@/pages/LandingPage";
 import { LoginPage } from "@/pages/LoginPage";
 import { NotificationsPage } from "@/pages/NotificationsPage";
+import { PersonalProjectsPage } from "@/pages/PersonalProjectsPage";
+import { PlatformAdminPage } from "@/pages/PlatformAdminPage";
 import { ProfilePage } from "@/pages/ProfilePage";
 import { ProjectCalendarPage } from "@/pages/ProjectCalendarPage";
 import { ProjectKanbanPage } from "@/pages/ProjectKanbanPage";
@@ -60,6 +62,8 @@ export function App() {
           <Route element={<ProtectedRoute />}>
             <Route element={<AppLayout />}>
               <Route path="/dashboard" element={<DashboardPage />} />
+              <Route path="/personal" element={<PersonalProjectsPage />} />
+              <Route path="/platform-admin" element={<PlatformAdminPage />} />
               <Route path="/projects" element={<ProjectsPage />} />
               <Route path="/projects/:projectId" element={<ProjectOverviewPage />} />
               <Route path="/projects/:projectId/board" element={<ProjectKanbanPage />} />

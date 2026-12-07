@@ -86,6 +86,22 @@ export function useArchiveWorkspace(workspaceId: string) {
   });
 }
 
+export function useTransferOwnership(workspaceId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (payload: { member_id: string; confirm_name: string }) => {
+      const { data } = await api.post<WorkspaceMember>(
+        `/workspaces/${workspaceId}/transfer-ownership/`,
+        payload
+      );
+      return data;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: workspaceKeys.all });
+    },
+  });
+}
+
 export function useDeleteWorkspace(workspaceId: string) {
   const queryClient = useQueryClient();
   return useMutation({

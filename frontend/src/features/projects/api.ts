@@ -175,6 +175,37 @@ export function useRemoveProjectMember(projectId: string) {
   });
 }
 
+export function usePersonalProjects(params?: { search?: string; status?: string }) {
+  return useQuery({
+    queryKey: ["projects", "personal", params ?? {}],
+    queryFn: async () => {
+      const { data } = await api.get<PaginatedResponse<Project>>("/projects/personal/", {
+        params,
+      });
+      return data;
+    },
+  });
+}
+
+export function useCreatePersonalProject() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (payload: {
+      name: string;
+      key?: string;
+      description?: string;
+      priority?: ProjectPriority;
+    }) => {
+      const { data } = await api.post<Project>("/projects/personal/", payload);
+      return data;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: projectKeys.all });
+      queryClient.invalidateQueries({ queryKey: ["analytics", "personal"] });
+    },
+  });
+}
+
 export function useProjectActivity(projectId: string | undefined) {
   return useQuery({
     queryKey: projectKeys.activity(projectId ?? ""),
