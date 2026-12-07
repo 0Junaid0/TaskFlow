@@ -123,6 +123,7 @@ class ProjectTaskListCreateView(APIView):
         task = services.create_task(
             project=request.project,
             actor_membership=request.workspace_membership,
+            actor_user=request.user,
             request=request,
             **serializer.validated_data,
         )
@@ -174,6 +175,7 @@ class TaskDetailView(APIView):
         services.update_task(
             task=request.task,
             actor_membership=request.workspace_membership,
+            actor_user=request.user,
             data=serializer.validated_data,
             request=request,
         )

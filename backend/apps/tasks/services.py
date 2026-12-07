@@ -27,8 +27,11 @@ from .permissions import user_can_delete_task
 
 
 def _require_project_editable(project: Project) -> None:
-    if project.workspace.is_archived:
-        raise ValidationError({"detail": "Cannot modify tasks in an archived workspace."})
+    if project.workspace is not None:
+        if project.workspace.is_archived:
+            raise ValidationError({"detail": "Cannot modify tasks in an archived workspace."})
+        if project.workspace.is_suspended:
+            raise PermissionDenied("This workspace has been suspended.")
     if project.status == Project.Status.ARCHIVED:
         raise ValidationError({"detail": "Cannot modify tasks in an archived project."})
 
@@ -67,9 +70,30 @@ def _log_task_activity(task: Task, actor, action: str, details: dict | None = No
     )
 
 
-def _sync_assignees(task: Task, assignee_ids: list, actor) -> None:
+def _sync_assignees(
+    task: Task,
+    assignee_ids: list,
+    actor,
+    actor_membership: WorkspaceMember | None = None,
+) -> None:
     unique_ids = list(dict.fromkeys(assignee_ids))
-    if unique_ids:
+    if task.project.is_personal:
+        if any(str(uid) != str(task.project.personal_owner_id) for uid in unique_ids):
+            raise ValidationError(
+                {"assignee_ids": ["Personal tasks can only be assigned to yourself."]}
+            )
+    elif unique_ids:
+        # Enforce Member assignment policy: regular members cannot assign tasks to other users
+        # unless project.settings["member_can_assign_tasks"] is explicitly enabled.
+        if (
+            actor_membership is not None
+            and actor_membership.role == WorkspaceMember.Role.MEMBER
+            and not task.project.settings.get("member_can_assign_tasks", False)
+            and any(str(uid) != str(actor.id) for uid in unique_ids)
+        ):
+            raise PermissionDenied(
+                "Members cannot assign tasks to other users unless permitted by project policy."
+            )
         valid_ids = set(
             WorkspaceMember.objects.filter(
                 workspace_id=task.project.workspace_id,
@@ -151,7 +175,7 @@ def create_label(
 def create_task(
     *,
     project: Project,
-    actor_membership: WorkspaceMember,
+    actor_membership: WorkspaceMember | None,
     title: str,
     description: str = "",
     status: str = Task.Status.TODO,
@@ -162,11 +186,25 @@ def create_task(
     estimated_hours=None,
     assignee_ids: list | None = None,
     label_ids: list | None = None,
+    actor_user=None,
     request=None,
 ) -> Task:
     _require_project_editable(project)
-    if actor_membership.role not in CONTRIBUTOR_ROLES:
-        raise PermissionDenied("Guests cannot create tasks.")
+    user = actor_user or (actor_membership.user if actor_membership else None)
+    if project.is_personal:
+        if user is None or project.personal_owner_id != user.id:
+            raise PermissionDenied("You cannot create tasks in this personal project.")
+    else:
+        if actor_membership is None or actor_membership.role not in CONTRIBUTOR_ROLES:
+            raise PermissionDenied("Guests cannot create tasks.")
+        if (
+            actor_membership.role == WorkspaceMember.Role.MEMBER
+            and not project.settings.get(
+                "member_can_create_tasks",
+                project.workspace.settings.get("member_can_create_tasks", True),
+            )
+        ):
+            raise PermissionDenied("Members are not permitted to create tasks in this project.")
 
     cleaned_title = title.strip()
     if not cleaned_title:
@@ -192,7 +230,7 @@ def create_task(
         status=status,
         priority=priority,
         position=next_position,
-        reporter=actor_membership.user,
+        reporter=user,
         start_date=start_date,
         due_date=due_date,
         estimated_hours=estimated_hours,
@@ -200,15 +238,15 @@ def create_task(
     )
 
     if assignee_ids:
-        _sync_assignees(task, assignee_ids, actor_membership.user)
+        _sync_assignees(task, assignee_ids, user, actor_membership=actor_membership)
     if label_ids:
         _sync_labels(task, label_ids)
 
     _recalculate_project_progress(project)
-    _log_task_activity(task, actor_membership.user, "task.created", {"title": task.title})
+    _log_task_activity(task, user, "task.created", {"title": task.title})
     log_audit_event(
         action="task.created",
-        actor=actor_membership.user,
+        actor=user,
         workspace_id=project.workspace_id,
         target_type="Task",
         target_id=str(task.id),
@@ -227,12 +265,17 @@ def create_task(
 def update_task(
     *,
     task: Task,
-    actor_membership: WorkspaceMember,
+    actor_membership: WorkspaceMember | None,
     data: dict,
+    actor_user=None,
     request=None,
 ) -> Task:
     _require_project_editable(task.project)
-    if actor_membership.role not in CONTRIBUTOR_ROLES:
+    user = actor_user or (actor_membership.user if actor_membership else None)
+    if task.project.is_personal:
+        if user is None or task.project.personal_owner_id != user.id:
+            raise PermissionDenied("You cannot edit this personal task.")
+    elif actor_membership is None or actor_membership.role not in CONTRIBUTOR_ROLES:
         raise PermissionDenied("Guests cannot edit tasks.")
 
     new_start = data.get("start_date", task.start_date)
@@ -287,7 +330,7 @@ def update_task(
         task.save(update_fields=[*set(updated_fields), "updated_at"])
 
     if "assignee_ids" in data:
-        _sync_assignees(task, data["assignee_ids"], actor_membership.user)
+        _sync_assignees(task, data["assignee_ids"], user, actor_membership=actor_membership)
         changes["assignees_updated"] = True
 
     if "label_ids" in data:
@@ -296,11 +339,11 @@ def update_task(
 
     if "status" in data:
         _recalculate_project_progress(task.project)
-        if data["status"] == Task.Status.DONE and task.reporter:
-            actor_name = actor_membership.user.full_name or actor_membership.user.email
+        if data["status"] == Task.Status.DONE and task.reporter and user:
+            actor_name = user.full_name or user.email
             notify_user(
                 recipient=task.reporter,
-                actor=actor_membership.user,
+                actor=user,
                 workspace=task.project.workspace,
                 event_type=Notification.EventType.TASK_COMPLETED,
                 title=f'{actor_name} completed "{task.title}"',
@@ -309,7 +352,7 @@ def update_task(
             )
 
     if changes:
-        _log_task_activity(task, actor_membership.user, "task.updated", changes)
+        _log_task_activity(task, user, "task.updated", changes)
         broadcast_to_group(
             project_group_name(task.project_id),
             "task.updated",

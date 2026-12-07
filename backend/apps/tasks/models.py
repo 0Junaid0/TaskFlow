@@ -42,6 +42,7 @@ class Task(UUIDTimeStampedModel):
         TODO = "todo", "To Do"
         IN_PROGRESS = "in_progress", "In Progress"
         IN_REVIEW = "in_review", "In Review"
+        BLOCKED = "blocked", "Blocked"
         DONE = "done", "Done"
         CANCELLED = "cancelled", "Cancelled"
 

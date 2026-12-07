@@ -17,7 +17,15 @@ import {
   type TaskStatus,
 } from "@/types/task";
 
-const STATUSES: TaskStatus[] = ["backlog", "todo", "in_progress", "in_review", "done", "cancelled"];
+const STATUSES: TaskStatus[] = [
+  "backlog",
+  "todo",
+  "in_progress",
+  "in_review",
+  "blocked",
+  "done",
+  "cancelled",
+];
 const PRIORITIES: TaskPriority[] = ["low", "medium", "high", "urgent"];
 
 export function ProjectListPage() {

@@ -34,6 +34,7 @@ const BOARD_COLUMNS: TaskStatus[] = [
   "todo",
   "in_progress",
   "in_review",
+  "blocked",
   "done",
   "cancelled",
 ];

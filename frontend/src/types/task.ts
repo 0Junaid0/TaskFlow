@@ -5,6 +5,7 @@ export type TaskStatus =
   | "todo"
   | "in_progress"
   | "in_review"
+  | "blocked"
   | "done"
   | "cancelled";
 
@@ -73,6 +74,7 @@ export const TASK_STATUS_LABELS: Record<TaskStatus, string> = {
   todo: "To Do",
   in_progress: "In Progress",
   in_review: "In Review",
+  blocked: "Blocked",
   done: "Done",
   cancelled: "Cancelled",
 };

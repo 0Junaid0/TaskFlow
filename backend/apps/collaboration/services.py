@@ -5,7 +5,7 @@ from rest_framework.exceptions import PermissionDenied, ValidationError
 
 from apps.notifications.models import Notification
 from apps.notifications.services import notify_user
-from apps.projects.models import Project
+from apps.projects.models import Project, ProjectMember
 from apps.tasks.models import Task, TaskActivityLog
 from apps.workspaces.models import WorkspaceMember
 from apps.workspaces.permissions import CONTRIBUTOR_ROLES, MANAGER_ROLES
@@ -35,8 +35,11 @@ MENTION_EMAIL_REGEX = re.compile(r"@([A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{
 
 
 def _require_task_writable(task: Task) -> None:
-    if task.project.workspace.is_archived:
-        raise ValidationError({"detail": "Workspace is archived."})
+    if task.project.workspace is not None:
+        if task.project.workspace.is_archived:
+            raise ValidationError({"detail": "Workspace is archived."})
+        if task.project.workspace.is_suspended:
+            raise PermissionDenied("This workspace has been suspended.")
     if task.project.status == Project.Status.ARCHIVED:
         raise ValidationError({"detail": "Project is archived."})
 
@@ -58,8 +61,13 @@ def create_comment(*, task: Task, actor_membership: WorkspaceMember, body: str) 
     workspace = task.project.workspace
 
     if actor_membership.role == WorkspaceMember.Role.GUEST:
-        if not workspace.settings.get("allow_guest_comments", True):
-            raise PermissionDenied("Guest comments are disabled in this workspace.")
+        pm = ProjectMember.objects.filter(
+            project=task.project, user=actor_membership.user
+        ).first()
+        default_allow = workspace.settings.get("allow_guest_comments", True)
+        guest_allowed = pm.can_comment if pm is not None else default_allow
+        if not guest_allowed or not default_allow:
+            raise PermissionDenied("Guest comments are disabled for this project or workspace.")
 
     cleaned = body.strip()
     if not cleaned:
@@ -160,7 +168,11 @@ def upload_attachment(
 ) -> TaskAttachment:
     _require_task_writable(task)
     if actor_membership.role not in CONTRIBUTOR_ROLES:
-        raise PermissionDenied("Guests cannot upload attachments.")
+        pm = ProjectMember.objects.filter(
+            project=task.project, user=actor_membership.user
+        ).first()
+        if not (pm and pm.can_upload_attachments):
+            raise PermissionDenied("Guests are not permitted to upload attachments.")
 
     if uploaded_file.size > MAX_ATTACHMENT_SIZE_BYTES:
         raise ValidationError({"file": ["Attachment must be 10 MB or smaller."]})
