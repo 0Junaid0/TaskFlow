@@ -8,7 +8,8 @@ from django.utils import timezone
 from rest_framework.test import APIClient
 
 from apps.accounts.tests.factories import UserFactory
-from apps.projects.tests.factories import ProjectFactory
+from apps.projects.models import ProjectMember
+from apps.projects.tests.factories import ProjectFactory, ProjectMemberFactory
 from apps.tasks.models import Task
 from apps.tasks.tasks import check_due_date_reminders_task
 from apps.tasks.tests.factories import LabelFactory, TaskFactory
@@ -190,6 +191,7 @@ class TestTaskLifecycleAndFeatures:
         WorkspaceMemberFactory(workspace=ws, user=owner, role=WorkspaceMember.Role.OWNER)
         WorkspaceMemberFactory(workspace=ws, user=guest, role=WorkspaceMember.Role.GUEST)
         project = ProjectFactory(workspace=ws, name="Ops", key="OPS", created_by=owner)
+        ProjectMemberFactory(project=project, user=guest, role=ProjectMember.Role.GUEST)
 
         t1 = TaskFactory(
             project=project,

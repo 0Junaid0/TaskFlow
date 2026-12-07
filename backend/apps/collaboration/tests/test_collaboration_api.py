@@ -6,7 +6,8 @@ from rest_framework.test import APIClient
 
 from apps.accounts.tests.factories import UserFactory
 from apps.notifications.models import Notification
-from apps.projects.tests.factories import ProjectFactory
+from apps.projects.models import ProjectMember
+from apps.projects.tests.factories import ProjectFactory, ProjectMemberFactory
 from apps.tasks.tests.factories import TaskFactory
 from apps.workspaces.models import WorkspaceMember
 from apps.workspaces.tests.factories import WorkspaceFactory, WorkspaceMemberFactory
@@ -99,6 +100,13 @@ class TestCommentsMentionsAndNotifications:
         WorkspaceMemberFactory(workspace=ws, user=owner, role=WorkspaceMember.Role.OWNER)
         WorkspaceMemberFactory(workspace=ws, user=guest, role=WorkspaceMember.Role.GUEST)
         project = ProjectFactory(workspace=ws, name="Docs", key="DOC", created_by=owner)
+        ProjectMemberFactory(
+            project=project,
+            user=guest,
+            role=ProjectMember.Role.GUEST,
+            can_comment=True,
+            can_upload_attachments=False,
+        )
         task = TaskFactory(project=project, title="Upload spec", reporter=owner)
 
         # Guest blocked from commenting when allow_guest_comments=False and from uploading

@@ -34,6 +34,8 @@ OpenAPI 3.0 schema & interactive docs (via `drf-spectacular`):
   - `GET / POST /api/v1/workspaces/` — List user's workspaces (filterable by `is_archived`, searchable by `search`) / Create workspace
   - `GET / PATCH / DELETE /api/v1/workspaces/<workspace_id>/` — Workspace detail / update settings / delete (Owner only, requires `confirm_name`)
   - `POST /api/v1/workspaces/<workspace_id>/archive/` & `/unarchive/` — Archive / restore workspace (Owner/Admin)
+  - `POST /api/v1/workspaces/<workspace_id>/transfer-ownership/` — Transfer ownership (Owner only, requires `confirm_name`)
+  - `POST /api/v1/workspaces/<workspace_id>/logo/` — Upload/replace workspace logo (Owner/Admin)
   - `GET /api/v1/workspaces/<workspace_id>/members/` — List members
   - `PATCH / DELETE /api/v1/workspaces/<workspace_id>/members/<member_id>/` — Change role / remove member (or leave workspace)
   - `GET / POST /api/v1/workspaces/<workspace_id>/invitations/` — List or create invitations (Owner/Admin)
@@ -42,6 +44,9 @@ OpenAPI 3.0 schema & interactive docs (via `drf-spectacular`):
   - `POST /api/v1/workspaces/invitations/accept/` & `/reject/` — Accept or decline invitation
   - `GET /api/v1/workspaces/<workspace_id>/activity/` — Paginated workspace audit activity feed
 - `/api/v1/projects/` — Project management (Implemented in Phase 4)
+  - `GET / POST /api/v1/projects/personal/` — List/create isolated personal projects for Individual Users
+  - `GET / POST /api/v1/projects/<project_id>/invitations/` & `DELETE /invitations/<invitation_id>/` — Project-specific & Guest invitations
+  - `POST /api/v1/projects/invitations/accept/` & `/reject/` — Accept/decline single-use project invitation
   - `GET / POST /api/v1/workspaces/<workspace_id>/projects/` — List/filter/search/sort projects in workspace / Create project (Owner/Admin/PM)
   - `GET / PATCH / DELETE /api/v1/projects/<project_id>/` — Project overview / update / delete (Owner/Admin with `confirm_name`)
   - `POST /api/v1/projects/<project_id>/archive/` & `/unarchive/` — Archive or restore project
@@ -68,7 +73,8 @@ OpenAPI 3.0 schema & interactive docs (via `drf-spectacular`):
   - `POST /api/v1/notifications/<notification_id>/read/` & `POST /api/v1/notifications/read-all/`
   - `GET / PATCH /api/v1/notifications/preferences/`
 - `/api/v1/analytics/` — Workspace & project analytics (Implemented in Phase 8)
-  - `GET /api/v1/analytics/workspaces/<workspace_id>/dashboard/` (optional `?project_id=<uuid>`) — Real DB KPIs, 7-day trend, status/priority counts, project progress, and team workload
+  - `GET /api/v1/analytics/personal/dashboard/` — Personal productivity analytics (isolated to personal projects)
+  - `GET /api/v1/analytics/workspaces/<workspace_id>/dashboard/` (optional `?project_id=<uuid>`) — Real DB KPIs, 7-day trend, status/priority counts, project progress, and team workload (Guests excluded)
 - `/api/v1/ai/` — AI task generation, suggestions, summaries, reports, history
 - `/api/v1/health/` — Liveness and readiness health check
 
