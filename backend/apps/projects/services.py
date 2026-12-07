@@ -1,5 +1,6 @@
 import re
 import secrets
+from datetime import timedelta
 
 from django.db import transaction
 from django.utils import timezone
@@ -10,8 +11,10 @@ from apps.audit.services import log_audit_event
 from apps.workspaces.models import Workspace, WorkspaceMember
 from apps.workspaces.permissions import ADMIN_ROLES, MANAGER_ROLES
 
-from .models import Project, ProjectMember
+from .models import Project, ProjectInvitation, ProjectMember
 from .permissions import user_can_manage_project
+
+PROJECT_INVITATION_TTL_DAYS = 7
 
 
 def _generate_unique_project_key(workspace: Workspace, name: str, requested_key: str = "") -> str:
@@ -31,9 +34,13 @@ def _generate_unique_project_key(workspace: Workspace, name: str, requested_key:
     return candidate
 
 
-def _require_workspace_active(workspace: Workspace) -> None:
+def _require_workspace_active(workspace: Workspace | None) -> None:
+    if workspace is None:
+        return
     if workspace.is_archived:
         raise ValidationError({"detail": "Cannot modify projects in an archived workspace."})
+    if workspace.is_suspended:
+        raise PermissionDenied("This workspace has been suspended.")
 
 
 def _require_project_not_archived(project: Project) -> None:
@@ -67,6 +74,8 @@ def create_project(
     description: str = "",
     status: str = Project.Status.PLANNING,
     priority: str = Project.Priority.MEDIUM,
+    is_private: bool = False,
+    settings: dict | None = None,
     manager_id=None,
     start_date=None,
     deadline=None,
@@ -89,11 +98,14 @@ def create_project(
 
     project = Project.objects.create(
         workspace=workspace,
+        is_personal=False,
+        is_private=is_private,
         name=cleaned_name,
         key=project_key,
         description=description.strip(),
         status=status,
         priority=priority,
+        settings=settings or {},
         manager=manager,
         created_by=actor_membership.user,
         start_date=start_date,
@@ -127,16 +139,77 @@ def create_project(
 
 
 @transaction.atomic
+def create_personal_project(
+    *,
+    user: User,
+    name: str,
+    key: str = "",
+    description: str = "",
+    status: str = Project.Status.PLANNING,
+    priority: str = Project.Priority.MEDIUM,
+    start_date=None,
+    deadline=None,
+    request=None,
+) -> Project:
+    cleaned_name = name.strip()
+    if not cleaned_name:
+        raise ValidationError({"name": ["Project name cannot be blank."]})
+    _validate_dates(start_date, deadline)
+
+    if key.strip():
+        project_key = re.sub(r"[^A-Z0-9]", "", key.strip().upper())[:12]
+        if len(project_key) < 2:
+            raise ValidationError({"key": ["Project key must be at least 2 alphanumeric chars."]})
+        if Project.objects.filter(is_personal=True, personal_owner=user, key=project_key).exists():
+            raise ValidationError({"key": ["You already have a personal project with this key."]})
+    else:
+        letters = re.sub(r"[^A-Z0-9]", "", cleaned_name.upper())
+        base = (letters[:4] or "PER").ljust(2, "X")
+        project_key = base
+        while Project.objects.filter(
+            is_personal=True, personal_owner=user, key=project_key
+        ).exists():
+            project_key = f"{base[:6]}{secrets.token_hex(2).upper()}"[:12]
+
+    project = Project.objects.create(
+        workspace=None,
+        is_personal=True,
+        personal_owner=user,
+        is_private=True,
+        name=cleaned_name,
+        key=project_key,
+        description=description.strip(),
+        status=status,
+        priority=priority,
+        manager=user,
+        created_by=user,
+        start_date=start_date,
+        deadline=deadline,
+    )
+    log_audit_event(
+        action="project.personal_created",
+        actor=user,
+        target_type="Project",
+        target_id=str(project.id),
+        metadata={"name": project.name, "key": project.key},
+        request=request,
+    )
+    return project
+
+
+@transaction.atomic
 def update_project(
     *,
     project: Project,
-    actor_membership: WorkspaceMember,
+    actor_membership: WorkspaceMember | None,
     data: dict,
+    actor_user=None,
     request=None,
 ) -> Project:
     _require_workspace_active(project.workspace)
     _require_project_not_archived(project)
-    if not user_can_manage_project(project, actor_membership):
+    user = actor_user or (actor_membership.user if actor_membership else None)
+    if not user_can_manage_project(project, actor_membership, user=user):
         raise PermissionDenied("You do not have permission to update this project.")
 
     new_start = data.get("start_date", project.start_date)
@@ -155,10 +228,14 @@ def update_project(
         project.description = data["description"].strip()
         updated_fields.append("description")
 
-    for field in ("status", "priority", "start_date", "deadline", "progress"):
+    for field in ("status", "priority", "start_date", "deadline", "progress", "is_private"):
         if field in data:
             setattr(project, field, data[field])
             updated_fields.append(field)
+
+    if "settings" in data and isinstance(data["settings"], dict):
+        project.settings = {**project.settings, **data["settings"]}
+        updated_fields.append("settings")
 
     if "status" in data and data["status"] == Project.Status.ARCHIVED:
         project.archived_at = timezone.now()
@@ -181,7 +258,7 @@ def update_project(
         project.save(update_fields=[*updated_fields, "updated_at"])
         log_audit_event(
             action="project.updated",
-            actor=actor_membership.user,
+            actor=user,
             workspace_id=project.workspace_id,
             target_type="Project",
             target_id=str(project.id),
@@ -226,11 +303,16 @@ def set_project_archived(
 def delete_project(
     *,
     project: Project,
-    actor_membership: WorkspaceMember,
+    actor_membership: WorkspaceMember | None,
     confirm_name: str,
+    actor_user=None,
     request=None,
 ) -> None:
-    if actor_membership.role not in ADMIN_ROLES:
+    user = actor_user or (actor_membership.user if actor_membership else None)
+    if project.is_personal:
+        if user is None or project.personal_owner_id != user.id:
+            raise PermissionDenied("Only the personal project owner can delete it.")
+    elif actor_membership is None or actor_membership.role not in ADMIN_ROLES:
         raise PermissionDenied("Only workspace owners and admins can delete projects.")
 
     if confirm_name.strip() != project.name:
@@ -245,13 +327,149 @@ def delete_project(
 
     log_audit_event(
         action="project.deleted",
-        actor=actor_membership.user,
+        actor=user,
         workspace_id=workspace_id,
         target_type="Project",
         target_id=project_id,
         metadata={"name": project_name},
         request=request,
     )
+
+
+@transaction.atomic
+def invite_to_project(
+    *,
+    project: Project,
+    actor_membership: WorkspaceMember,
+    email: str,
+    role: str = ProjectMember.Role.GUEST,
+    can_comment: bool = True,
+    can_upload_attachments: bool = False,
+    request=None,
+) -> tuple[ProjectInvitation, str]:
+    if project.is_personal:
+        raise ValidationError({"detail": "Personal projects cannot have team invitations."})
+    _require_workspace_active(project.workspace)
+    _require_project_not_archived(project)
+    if not user_can_manage_project(project, actor_membership):
+        raise PermissionDenied("You do not have permission to invite users to this project.")
+
+    normalized_email = email.strip().lower()
+    if ProjectMember.objects.filter(project=project, user__email=normalized_email).exists():
+        raise ValidationError({"email": ["This user is already a member of this project."]})
+
+    ProjectInvitation.objects.filter(
+        project=project,
+        email=normalized_email,
+        status=ProjectInvitation.Status.PENDING,
+        expires_at__lte=timezone.now(),
+    ).update(status=ProjectInvitation.Status.EXPIRED)
+
+    if ProjectInvitation.objects.filter(
+        project=project,
+        email=normalized_email,
+        status=ProjectInvitation.Status.PENDING,
+    ).exists():
+        raise ValidationError({"email": ["A pending project invitation already exists."]})
+
+    raw_token = ProjectInvitation.generate_raw_token()
+    inv = ProjectInvitation.objects.create(
+        project=project,
+        email=normalized_email,
+        role=role,
+        can_comment=can_comment,
+        can_upload_attachments=can_upload_attachments,
+        invited_by=actor_membership.user,
+        token_hash=ProjectInvitation.hash_raw_token(raw_token),
+        expires_at=timezone.now() + timedelta(days=PROJECT_INVITATION_TTL_DAYS),
+    )
+    log_audit_event(
+        action="project.invitation_created",
+        actor=actor_membership.user,
+        workspace_id=project.workspace_id,
+        target_type="Project",
+        target_id=str(project.id),
+        metadata={"email": normalized_email, "role": role},
+        request=request,
+    )
+    return inv, raw_token
+
+
+@transaction.atomic
+def accept_project_invitation(*, user: User, raw_token: str, request=None) -> ProjectMember:
+    inv = (
+        ProjectInvitation.objects.select_related("project", "project__workspace")
+        .filter(
+            token_hash=ProjectInvitation.hash_raw_token(raw_token),
+            status=ProjectInvitation.Status.PENDING,
+        )
+        .first()
+    )
+    if inv is None:
+        raise ValidationError({"token": ["Project invitation is invalid or no longer pending."]})
+    if inv.is_expired:
+        inv.status = ProjectInvitation.Status.EXPIRED
+        inv.save(update_fields=["status", "updated_at"])
+        raise ValidationError({"token": ["This project invitation has expired."]})
+    if inv.email.lower() != user.email.lower():
+        raise PermissionDenied("This invitation was sent to a different email address.")
+
+    _require_workspace_active(inv.project.workspace)
+    _require_project_not_archived(inv.project)
+
+    # Ensure external guest gets a project-scoped GUEST workspace membership if not yet in workspace
+    WorkspaceMember.objects.get_or_create(
+        workspace=inv.project.workspace,
+        user=user,
+        defaults={"role": WorkspaceMember.Role.GUEST, "invited_by": inv.invited_by},
+    )
+
+    member, created = ProjectMember.objects.get_or_create(
+        project=inv.project,
+        user=user,
+        defaults={
+            "role": inv.role,
+            "can_comment": inv.can_comment,
+            "can_upload_attachments": inv.can_upload_attachments,
+            "added_by": inv.invited_by,
+        },
+    )
+    if not created:
+        raise ValidationError({"detail": "You are already a member of this project."})
+
+    inv.status = ProjectInvitation.Status.ACCEPTED
+    inv.responded_at = timezone.now()
+    inv.save(update_fields=["status", "responded_at", "updated_at"])
+
+    log_audit_event(
+        action="project.invitation_accepted",
+        actor=user,
+        workspace_id=inv.project.workspace_id,
+        target_type="Project",
+        target_id=str(inv.project_id),
+        metadata={"role": member.role},
+        request=request,
+    )
+    return member
+
+
+@transaction.atomic
+def reject_project_invitation(*, user: User, raw_token: str) -> ProjectInvitation:
+    inv = (
+        ProjectInvitation.objects.filter(
+            token_hash=ProjectInvitation.hash_raw_token(raw_token),
+            status=ProjectInvitation.Status.PENDING,
+        )
+        .first()
+    )
+    if inv is None:
+        raise ValidationError({"token": ["Project invitation is invalid or no longer pending."]})
+    if inv.email.lower() != user.email.lower():
+        raise PermissionDenied("This invitation was sent to a different email address.")
+    inv.status = ProjectInvitation.Status.REJECTED
+    inv.responded_at = timezone.now()
+    inv.save(update_fields=["status", "responded_at", "updated_at"])
+    return inv
 
 
 @transaction.atomic

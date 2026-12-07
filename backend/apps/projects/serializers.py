@@ -3,7 +3,7 @@ from rest_framework import serializers
 from apps.accounts.serializers import UserSerializer
 from apps.workspaces.serializers import WorkspaceActivitySerializer
 
-from .models import Project, ProjectMember
+from .models import Project, ProjectInvitation, ProjectMember
 
 
 class ProjectSerializer(serializers.ModelSerializer):
@@ -15,11 +15,15 @@ class ProjectSerializer(serializers.ModelSerializer):
         fields = [
             "id",
             "workspace_id",
+            "is_personal",
+            "personal_owner_id",
+            "is_private",
             "name",
             "key",
             "description",
             "status",
             "priority",
+            "settings",
             "manager",
             "start_date",
             "deadline",
@@ -51,6 +55,8 @@ class ProjectCreateSerializer(serializers.Serializer):
         choices=Project.Priority.choices,
         default=Project.Priority.MEDIUM,
     )
+    is_private = serializers.BooleanField(required=False, default=False)
+    settings = serializers.DictField(required=False, default=dict)
     manager_id = serializers.UUIDField(required=False, allow_null=True)
     start_date = serializers.DateField(required=False, allow_null=True)
     deadline = serializers.DateField(required=False, allow_null=True)
@@ -61,6 +67,8 @@ class ProjectUpdateSerializer(serializers.Serializer):
     description = serializers.CharField(max_length=4000, required=False, allow_blank=True)
     status = serializers.ChoiceField(choices=Project.Status.choices, required=False)
     priority = serializers.ChoiceField(choices=Project.Priority.choices, required=False)
+    is_private = serializers.BooleanField(required=False)
+    settings = serializers.DictField(required=False)
     manager_id = serializers.UUIDField(required=False, allow_null=True)
     start_date = serializers.DateField(required=False, allow_null=True)
     deadline = serializers.DateField(required=False, allow_null=True)
@@ -76,8 +84,51 @@ class ProjectMemberSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = ProjectMember
-        fields = ["id", "project_id", "user", "role", "created_at"]
+        fields = [
+            "id",
+            "project_id",
+            "user",
+            "role",
+            "can_comment",
+            "can_upload_attachments",
+            "created_at",
+        ]
         read_only_fields = fields
+
+
+class ProjectInvitationSerializer(serializers.ModelSerializer):
+    project_name = serializers.CharField(source="project.name", read_only=True)
+
+    class Meta:
+        model = ProjectInvitation
+        fields = [
+            "id",
+            "project_id",
+            "project_name",
+            "email",
+            "role",
+            "can_comment",
+            "can_upload_attachments",
+            "status",
+            "expires_at",
+            "responded_at",
+            "created_at",
+        ]
+        read_only_fields = fields
+
+
+class ProjectInvitationCreateSerializer(serializers.Serializer):
+    email = serializers.EmailField(max_length=255)
+    role = serializers.ChoiceField(
+        choices=ProjectMember.Role.choices,
+        default=ProjectMember.Role.GUEST,
+    )
+    can_comment = serializers.BooleanField(required=False, default=True)
+    can_upload_attachments = serializers.BooleanField(required=False, default=False)
+
+
+class ProjectInvitationTokenSerializer(serializers.Serializer):
+    token = serializers.CharField()
 
 
 class ProjectMemberAddSerializer(serializers.Serializer):
