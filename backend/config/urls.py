@@ -16,6 +16,7 @@ api_v1_patterns = [
     path("docs/", SpectacularSwaggerView.as_view(url_name="schema"), name="swagger-ui"),
     path("redoc/", SpectacularRedocView.as_view(url_name="schema"), name="redoc"),
     path("auth/", include("apps.accounts.urls")),
+    path("platform/", include("apps.accounts.platform_urls")),
     path("workspaces/", include("apps.workspaces.urls")),
     path("projects/", include("apps.projects.urls")),
     path("tasks/", include("apps.tasks.urls")),
