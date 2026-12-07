@@ -455,6 +455,7 @@ export function ProjectOverviewPage() {
 
           <div className="space-y-2">
             {filteredProjectMembers.map((pm) => {
+              const isSelf = pm.user.id === currentUser?.id;
               const isProtected =
                 pm.user.id === project.created_by_id ||
                 pm.workspace_role === "owner" ||
@@ -494,15 +495,31 @@ export function ProjectOverviewPage() {
                         ))}
                       </select>
                     )}
-                    {canModifyMember && (
+                    {isSelf && !isArchived ? (
                       <Button
                         size="sm"
                         variant="outline"
-                        onClick={() => removeMember.mutate(pm.id)}
+                        onClick={async () => {
+                          await removeMember.mutateAsync(pm.id);
+                          if (!isAdmin && project.created_by_id !== currentUser?.id) {
+                            navigate("/projects", { replace: true });
+                          }
+                        }}
                         disabled={removeMember.isPending}
                       >
-                        Remove
+                        Leave project
                       </Button>
+                    ) : (
+                      canModifyMember && (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => removeMember.mutate(pm.id)}
+                          disabled={removeMember.isPending}
+                        >
+                          Remove
+                        </Button>
+                      )
                     )}
                   </div>
                 </div>

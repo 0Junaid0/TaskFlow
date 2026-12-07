@@ -60,6 +60,30 @@ def resolve_task_and_membership(request, view) -> tuple[Task, WorkspaceMember | 
     return task, membership
 
 
+def user_can_edit_task_details(
+    task: Task,
+    membership: WorkspaceMember | None,
+    user=None,
+) -> bool:
+    """Only the task creator (reporter), workspace owner, or project manager can edit details."""
+    actor = user or (membership.user if membership else None)
+    if actor is None or not actor.is_authenticated:
+        return False
+    if task.project.is_personal:
+        return task.project.personal_owner_id == actor.id
+    if task.reporter_id == actor.id:
+        return True
+    if membership is not None and membership.role == WorkspaceMember.Role.OWNER:
+        return True
+    if task.project.manager_id == actor.id:
+        return True
+    return ProjectMember.objects.filter(
+        project=task.project,
+        user_id=actor.id,
+        role=ProjectMember.Role.MANAGER,
+    ).exists()
+
+
 def user_can_delete_task(task: Task, membership: WorkspaceMember | None, user=None) -> bool:
     if task.project.is_personal:
         return user is not None and task.project.personal_owner_id == user.id

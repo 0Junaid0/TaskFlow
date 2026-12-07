@@ -590,11 +590,12 @@ def remove_project_member(
         raise ValidationError({"detail": "Member does not belong to this project."})
 
     user = actor_user or actor_membership.user
-    if not user_can_manage_project(project, actor_membership, user=user):
+    is_self_removal = target_member.user_id == user.id
+    if not is_self_removal and not user_can_manage_project(project, actor_membership, user=user):
         raise PermissionDenied("You do not have permission to remove project members.")
 
     # Protected members: Workspace Owner, Workspace Admin, or the project creator.
-    # Only the Workspace Owner or a Platform Administrator can remove them.
+    # Only the Workspace Owner or a Platform Administrator can remove them (unless self-leaving).
     target_ws_role = (
         WorkspaceMember.objects.filter(
             workspace_id=project.workspace_id,
@@ -607,8 +608,10 @@ def remove_project_member(
         target_member.user_id == project.created_by_id
         or target_ws_role in ADMIN_ROLES
     )
-    if is_protected_target and not user_can_remove_protected_project_member(
-        actor_membership, user=user
+    if (
+        not is_self_removal
+        and is_protected_target
+        and not user_can_remove_protected_project_member(actor_membership, user=user)
     ):
         raise PermissionDenied(
             "Only the workspace owner or a platform administrator can remove "
@@ -616,17 +619,30 @@ def remove_project_member(
         )
 
     removed_email = target_member.user.email
-    if project.manager_id == target_member.user_id:
+    removed_user_id = target_member.user_id
+    if project.manager_id == removed_user_id:
         project.manager = None
         project.save(update_fields=["manager", "updated_at"])
 
+    # Unassign this user from all tasks in the project upon removal or self-leave.
+    from apps.tasks.models import TaskAssignee
+
+    removed_assignments, _ = TaskAssignee.objects.filter(
+        task__project=project,
+        user_id=removed_user_id,
+    ).delete()
+
     target_member.delete()
     log_audit_event(
-        action="project.member_removed",
+        action="project.member_left" if is_self_removal else "project.member_removed",
         actor=user,
         workspace_id=project.workspace_id,
         target_type="Project",
         target_id=str(project.id),
-        metadata={"user_email": removed_email},
+        metadata={
+            "user_email": removed_email,
+            "self_removed": is_self_removal,
+            "removed_task_assignments": removed_assignments,
+        },
         request=request,
     )

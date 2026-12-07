@@ -45,6 +45,7 @@ import {
 } from "@/features/tasks/api";
 import { useWorkspace } from "@/features/workspaces/api";
 import { extractApiError } from "@/lib/api";
+import { useAuthStore } from "@/stores/authStore";
 import {
   TASK_PRIORITY_LABELS,
   TASK_STATUS_LABELS,
@@ -66,6 +67,7 @@ const PRIORITIES: TaskPriority[] = ["low", "medium", "high", "urgent"];
 export function TaskDetailPage() {
   const { taskId = "" } = useParams();
   const navigate = useNavigate();
+  const currentUser = useAuthStore((s) => s.user);
 
   const taskQuery = useTask(taskId);
   const task = taskQuery.data;
@@ -135,8 +137,27 @@ export function TaskDetailPage() {
     return <Alert variant="destructive">{extractApiError(taskQuery.error)}</Alert>;
   }
 
-  const canEdit = workspace?.current_user_role !== "guest";
   const members = projectMembersQuery.data?.results ?? [];
+  const canUpdateStatus = project?.is_personal
+    ? project.personal_owner_id === currentUser?.id
+    : workspace?.current_user_role !== "guest";
+  const isProjectManager = Boolean(
+    currentUser &&
+      (project?.manager?.id === currentUser.id ||
+        members.some((m) => m.user.id === currentUser.id && m.role === "manager"))
+  );
+  const canEditDetails = Boolean(
+    currentUser &&
+      (project?.is_personal
+        ? project.personal_owner_id === currentUser.id
+        : task.reporter?.id === currentUser.id ||
+          workspace?.current_user_role === "owner" ||
+          isProjectManager)
+  );
+  const canEdit = canUpdateStatus;
+  const isCurrentUserAssigned = Boolean(
+    currentUser && task.assignees.some((a) => a.id === currentUser.id)
+  );
   const labels = labelsQuery.data ?? [];
   const subtasks = subtasksQuery.data?.results ?? [];
   const timeEntries = timeEntriesQuery.data?.results ?? [];
@@ -149,6 +170,10 @@ export function TaskDetailPage() {
   const handleSave = async (e: FormEvent) => {
     e.preventDefault();
     try {
+      if (!canEditDetails) {
+        await updateTask.mutateAsync({ status });
+        return;
+      }
       await updateTask.mutateAsync({
         title,
         description,
@@ -248,7 +273,7 @@ export function TaskDetailPage() {
               <Input
                 id="task-title"
                 value={title}
-                disabled={!canEdit}
+                disabled={!canEditDetails}
                 onChange={(e) => setTitle(e.target.value)}
               />
             </div>
@@ -258,7 +283,7 @@ export function TaskDetailPage() {
               <textarea
                 id="task-desc"
                 rows={4}
-                disabled={!canEdit}
+                disabled={!canEditDetails}
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
                 className="flex w-full rounded-md border border-border bg-background px-3 py-2 text-sm disabled:opacity-50"
@@ -270,7 +295,7 @@ export function TaskDetailPage() {
                 <FormLabel htmlFor="task-status">Status</FormLabel>
                 <select
                   id="task-status"
-                  disabled={!canEdit}
+                  disabled={!canUpdateStatus}
                   value={status}
                   onChange={(e) => setStatus(e.target.value as TaskStatus)}
                   className="flex h-10 w-full rounded-md border border-border bg-background px-3 text-sm"
@@ -286,10 +311,10 @@ export function TaskDetailPage() {
                 <FormLabel htmlFor="task-priority">Priority</FormLabel>
                 <select
                   id="task-priority"
-                  disabled={!canEdit}
+                  disabled={!canEditDetails}
                   value={priority}
                   onChange={(e) => setPriority(e.target.value as TaskPriority)}
-                  className="flex h-10 w-full rounded-md border border-border bg-background px-3 text-sm"
+                  className="flex h-10 w-full rounded-md border border-border bg-background px-3 text-sm disabled:opacity-50"
                 >
                   {PRIORITIES.map((p) => (
                     <option key={p} value={p}>
@@ -303,7 +328,7 @@ export function TaskDetailPage() {
                 <Input
                   id="task-start"
                   type="date"
-                  disabled={!canEdit}
+                  disabled={!canEditDetails}
                   value={startDate}
                   onChange={(e) => setStartDate(e.target.value)}
                 />
@@ -313,7 +338,7 @@ export function TaskDetailPage() {
                 <Input
                   id="task-due"
                   type="date"
-                  disabled={!canEdit}
+                  disabled={!canEditDetails}
                   value={dueDate}
                   onChange={(e) => setDueDate(e.target.value)}
                 />
@@ -328,7 +353,7 @@ export function TaskDetailPage() {
                   type="number"
                   step="0.25"
                   min="0"
-                  disabled={!canEdit}
+                  disabled={!canEditDetails}
                   value={estimatedHours}
                   onChange={(e) => setEstimatedHours(e.target.value)}
                 />
@@ -343,13 +368,20 @@ export function TaskDetailPage() {
                   ) : (
                     members.map((m) => {
                       const checked = assigneeIds.includes(m.user.id);
+                      const lockedSelf =
+                        isCurrentUserAssigned && m.user.id === currentUser?.id && checked;
                       return (
                         <button
                           key={m.user.id}
                           type="button"
-                          disabled={!canEdit}
+                          disabled={!canEditDetails || lockedSelf}
+                          title={
+                            lockedSelf
+                              ? "You cannot remove yourself from an assigned task. Leave the project to be unassigned."
+                              : undefined
+                          }
                           onClick={() => toggleId(assigneeIds, m.user.id, setAssigneeIds)}
-                          className={`rounded-full px-2.5 py-1 text-xs border transition-colors ${
+                          className={`rounded-full px-2.5 py-1 text-xs border transition-colors disabled:opacity-60 ${
                             checked
                               ? "border-primary bg-primary text-primary-foreground"
                               : "border-border bg-background text-muted-foreground"
@@ -376,9 +408,9 @@ export function TaskDetailPage() {
                     <button
                       key={lbl.id}
                       type="button"
-                      disabled={!canEdit}
+                      disabled={!canEditDetails}
                       onClick={() => toggleId(labelIds, lbl.id, setLabelIds)}
-                      className={`rounded-full px-2.5 py-1 text-xs border ${
+                      className={`rounded-full px-2.5 py-1 text-xs border disabled:opacity-60 ${
                         selected ? "border-primary font-semibold" : "border-border opacity-70"
                       }`}
                     >
@@ -386,7 +418,7 @@ export function TaskDetailPage() {
                     </button>
                   );
                 })}
-                {canEdit && (
+                {canEditDetails && (
                   <div className="flex items-center gap-1">
                     <Input
                       aria-label="New label name"
@@ -413,11 +445,15 @@ export function TaskDetailPage() {
               </div>
             </div>
 
-            {canEdit && (
+            {canEditDetails ? (
               <Button type="submit" disabled={updateTask.isPending}>
                 {updateTask.isPending ? "Saving..." : "Save task"}
               </Button>
-            )}
+            ) : canUpdateStatus ? (
+              <Button type="submit" disabled={updateTask.isPending}>
+                {updateTask.isPending ? "Updating..." : "Update status"}
+              </Button>
+            ) : null}
           </form>
         </CardContent>
       </Card>

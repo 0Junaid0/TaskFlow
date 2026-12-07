@@ -216,6 +216,7 @@ class ProjectMemberListAddView(APIView):
 
 class ProjectMemberRemoveView(APIView):
     permission_classes = [IsAuthenticated, IsProjectWorkspaceMember, HasProjectAccess]
+    is_project_member_detail = True
 
     @extend_schema(
         tags=["projects"],

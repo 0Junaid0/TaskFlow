@@ -178,7 +178,9 @@ class TestProjectRBACAndMembers:
         assert add_resp.status_code == 201
         pm_member_id = add_resp.json()["id"]
 
-        # Regular member can view project & activity, but cannot edit or remove members
+        pm_row = ProjectMember.objects.get(project_id=project_id, user=pm)
+
+        # Regular member can view project & activity, but cannot edit or remove other members
         api_client.force_authenticate(user=member)
         assert (
             api_client.get(reverse("project-detail", kwargs={"project_id": project_id})).status_code
@@ -196,7 +198,7 @@ class TestProjectRBACAndMembers:
             api_client.delete(
                 reverse(
                     "project-member-remove",
-                    kwargs={"project_id": project_id, "member_id": pm_member_id},
+                    kwargs={"project_id": project_id, "member_id": pm_row.id},
                 )
             ).status_code
             == 403

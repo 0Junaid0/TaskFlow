@@ -156,4 +156,15 @@ class HasProjectAccess(BasePermission):
             return False
         if request.method == "DELETE" and getattr(view, "is_project_delete", False):
             return membership is not None and membership.role in ADMIN_ROLES
+        if request.method == "DELETE" and getattr(view, "is_project_member_detail", False):
+            member_id = view.kwargs.get("member_id")
+            if (
+                member_id
+                and ProjectMember.objects.filter(
+                    id=member_id,
+                    project=project,
+                    user=request.user,
+                ).exists()
+            ):
+                return True
         return user_can_manage_project(project, membership, user=request.user)

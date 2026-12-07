@@ -6,10 +6,11 @@ import { ProjectViewNav } from "@/components/layout/ProjectViewNav";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { useProject } from "@/features/projects/api";
+import { useProject, useProjectMembers } from "@/features/projects/api";
 import { useBulkOperateTasks, usePatchAnyTask, useProjectTasks } from "@/features/tasks/api";
-import { useWorkspace, useWorkspaceMembers } from "@/features/workspaces/api";
+import { useWorkspace } from "@/features/workspaces/api";
 import { extractApiError } from "@/lib/api";
+import { useAuthStore } from "@/stores/authStore";
 import {
   TASK_PRIORITY_LABELS,
   TASK_STATUS_LABELS,
@@ -39,10 +40,11 @@ export function ProjectListPage() {
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [bulkStatus, setBulkStatus] = useState<TaskStatus>("done");
 
+  const currentUser = useAuthStore((s) => s.user);
   const projectQuery = useProject(projectId);
   const project = projectQuery.data;
   const workspaceQuery = useWorkspace(project?.workspace_id);
-  const membersQuery = useWorkspaceMembers(project?.workspace_id);
+  const membersQuery = useProjectMembers(projectId);
 
   const tasksQuery = useProjectTasks(projectId, {
     search: search || undefined,
@@ -63,6 +65,16 @@ export function ProjectListPage() {
   const hasNext = Boolean(tasksQuery.data?.next);
   const hasPrev = Boolean(tasksQuery.data?.previous);
   const members = membersQuery.data?.results ?? [];
+  const isOwnerOrProjectManager = Boolean(
+    currentUser &&
+      (project?.is_personal
+        ? project.personal_owner_id === currentUser.id
+        : workspaceQuery.data?.current_user_role === "owner" ||
+          project?.manager?.id === currentUser.id ||
+          members.some((m) => m.user.id === currentUser.id && m.role === "manager"))
+  );
+  const canEditTaskDetails = (reporterId?: string | null) =>
+    isOwnerOrProjectManager || (currentUser != null && reporterId === currentUser.id);
 
   const toggleSort = (field: string) => {
     setPage(1);
@@ -309,14 +321,16 @@ export function ProjectListPage() {
                     <select
                       aria-label={`Priority for ${task.title}`}
                       value={task.priority}
-                      disabled={!canEdit || patchTask.isPending}
+                      disabled={
+                        !canEdit || !canEditTaskDetails(task.reporter?.id) || patchTask.isPending
+                      }
                       onChange={(e) =>
                         patchTask.mutate({
                           taskId: task.id,
                           payload: { priority: e.target.value as TaskPriority },
                         })
                       }
-                      className="h-8 rounded border border-border bg-background px-2 text-xs"
+                      className="h-8 rounded border border-border bg-background px-2 text-xs disabled:opacity-50"
                     >
                       {PRIORITIES.map((p) => (
                         <option key={p} value={p}>
@@ -335,14 +349,16 @@ export function ProjectListPage() {
                       aria-label={`Due date for ${task.title}`}
                       type="date"
                       value={task.due_date ?? ""}
-                      disabled={!canEdit || patchTask.isPending}
+                      disabled={
+                        !canEdit || !canEditTaskDetails(task.reporter?.id) || patchTask.isPending
+                      }
                       onChange={(e) =>
                         patchTask.mutate({
                           taskId: task.id,
                           payload: { due_date: e.target.value || null },
                         })
                       }
-                      className="h-8 rounded border border-border bg-background px-2 text-xs"
+                      className="h-8 rounded border border-border bg-background px-2 text-xs disabled:opacity-50"
                     />
                   </td>
                 </tr>

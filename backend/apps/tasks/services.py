@@ -23,7 +23,7 @@ from .models import (
     TaskLabel,
     TimeEntry,
 )
-from .permissions import user_can_delete_task
+from .permissions import user_can_delete_task, user_can_edit_task_details
 
 
 def _require_project_editable(project: Project) -> None:
@@ -110,8 +110,15 @@ def _sync_assignees(
             raise ValidationError(
                 {"assignee_ids": ["All assignees must be team members assigned to this project."]}
             )
-    TaskAssignee.objects.filter(task=task).exclude(user_id__in=unique_ids).delete()
     existing_ids = set(TaskAssignee.objects.filter(task=task).values_list("user_id", flat=True))
+    unique_id_strs = {str(uid) for uid in unique_ids}
+    if actor is not None and actor.id in existing_ids and str(actor.id) not in unique_id_strs:
+        raise PermissionDenied(
+            "You cannot remove yourself from an assigned task. "
+            "Your assignment is only removed when you leave or are removed from the project."
+        )
+
+    TaskAssignee.objects.filter(task=task).exclude(user_id__in=unique_ids).delete()
     to_create = [
         TaskAssignee(task=task, user_id=uid, assigned_by=actor)
         for uid in unique_ids
@@ -283,6 +290,12 @@ def update_task(
             raise PermissionDenied("You cannot edit this personal task.")
     elif actor_membership is None or actor_membership.role not in CONTRIBUTOR_ROLES:
         raise PermissionDenied("Guests cannot edit tasks.")
+
+    detail_fields = set(data.keys()) - {"status", "position"}
+    if detail_fields and not user_can_edit_task_details(task, actor_membership, user=user):
+        raise PermissionDenied(
+            "Only the task creator, workspace owner, or project manager can change task details."
+        )
 
     new_start = data.get("start_date", task.start_date)
     new_due = data.get("due_date", task.due_date)
@@ -577,9 +590,19 @@ def bulk_operate_tasks(
                     request=request,
                 )
             if assignee_id is not None:
+                if not user_can_edit_task_details(t, actor_membership, user=actor_membership.user):
+                    raise PermissionDenied(
+                        "Only the task creator, workspace owner, or project manager "
+                        "can change task assignees."
+                    )
                 current_ids = list(t.assignee_links.values_list("user_id", flat=True))
                 if assignee_id not in current_ids:
-                    _sync_assignees(t, [*current_ids, assignee_id], actor_membership.user)
+                    _sync_assignees(
+                        t,
+                        [*current_ids, assignee_id],
+                        actor_membership.user,
+                        actor_membership=actor_membership,
+                    )
         return len(tasks)
 
     raise ValidationError({"action": ["Unsupported bulk action."]})

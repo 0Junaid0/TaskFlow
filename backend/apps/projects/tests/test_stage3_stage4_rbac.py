@@ -388,3 +388,160 @@ class TestStage4TaskPoliciesAndBlockedStatus:
         ]
         assert len(completed_entries) == 1
         assert completed_entries[0]["actor_email"] == "c6_member@example.com"
+
+    def test_task_detail_edit_rbac_and_self_unassignment_rules(self, api_client):
+        from apps.tasks.models import TaskAssignee
+
+        owner = UserFactory(email="t2_owner@example.com")
+        admin = UserFactory(email="t2_admin@example.com")
+        pm = UserFactory(email="t2_pm@example.com")
+        creator_member = UserFactory(email="t2_creator@example.com")
+        other_member = UserFactory(email="t2_other@example.com")
+
+        ws = WorkspaceFactory(name="Task RBAC Co", created_by=owner)
+        WorkspaceMemberFactory(workspace=ws, user=owner, role=WorkspaceMember.Role.OWNER)
+        WorkspaceMemberFactory(workspace=ws, user=admin, role=WorkspaceMember.Role.ADMIN)
+        WorkspaceMemberFactory(workspace=ws, user=pm, role=WorkspaceMember.Role.PROJECT_MANAGER)
+        WorkspaceMemberFactory(
+            workspace=ws, user=creator_member, role=WorkspaceMember.Role.MEMBER
+        )
+        WorkspaceMemberFactory(workspace=ws, user=other_member, role=WorkspaceMember.Role.MEMBER)
+
+        project = ProjectFactory(
+            workspace=ws, name="Core", key="CORE", created_by=owner, manager=pm
+        )
+        ProjectMemberFactory(project=project, user=owner, role=ProjectMember.Role.MANAGER)
+        ProjectMemberFactory(project=project, user=admin, role=ProjectMember.Role.CONTRIBUTOR)
+        pm_membership = ProjectMemberFactory(
+            project=project, user=pm, role=ProjectMember.Role.MANAGER
+        )
+        creator_pm = ProjectMemberFactory(
+            project=project, user=creator_member, role=ProjectMember.Role.CONTRIBUTOR
+        )
+        other_pm = ProjectMemberFactory(
+            project=project, user=other_member, role=ProjectMember.Role.CONTRIBUTOR
+        )
+
+        # creator_member creates a task assigned to themselves, pm, and other_member
+        api_client.force_authenticate(user=creator_member)
+        t_resp = api_client.post(
+            reverse("project-tasks", kwargs={"project_id": project.id}),
+            {"title": "Auth flow", "description": "Initial"},
+            format="json",
+        )
+        assert t_resp.status_code == 201
+        task_id = t_resp.json()["id"]
+
+        # PM assigns pm, creator_member, and other_member
+        api_client.force_authenticate(user=pm)
+        assert (
+            api_client.patch(
+                reverse("task-detail", kwargs={"task_id": task_id}),
+                {"assignee_ids": [str(pm.id), str(creator_member.id), str(other_member.id)]},
+                format="json",
+            ).status_code
+            == 200
+        )
+
+        # 1. Task details can ONLY be edited by task creator, workspace owner, and project manager
+        # other_member (regular member, not creator) cannot change title/priority (403)
+        api_client.force_authenticate(user=other_member)
+        assert (
+            api_client.patch(
+                reverse("task-detail", kwargs={"task_id": task_id}),
+                {"title": "Member hijack"},
+                format="json",
+            ).status_code
+            == 403
+        )
+        # other_member CAN still update status (e.g. Mark Complete)
+        assert (
+            api_client.patch(
+                reverse("task-detail", kwargs={"task_id": task_id}),
+                {"status": Task.Status.IN_PROGRESS},
+                format="json",
+            ).status_code
+            == 200
+        )
+
+        # Workspace Admin (not creator, not owner, not PM) cannot change task details (403)
+        api_client.force_authenticate(user=admin)
+        assert (
+            api_client.patch(
+                reverse("task-detail", kwargs={"task_id": task_id}),
+                {"priority": Task.Priority.URGENT},
+                format="json",
+            ).status_code
+            == 403
+        )
+
+        # Task creator, PM, and Workspace Owner CAN change task details (200)
+        api_client.force_authenticate(user=creator_member)
+        assert (
+            api_client.patch(
+                reverse("task-detail", kwargs={"task_id": task_id}),
+                {"title": "Auth flow v2"},
+                format="json",
+            ).status_code
+            == 200
+        )
+        api_client.force_authenticate(user=pm)
+        assert (
+            api_client.patch(
+                reverse("task-detail", kwargs={"task_id": task_id}),
+                {"priority": Task.Priority.HIGH},
+                format="json",
+            ).status_code
+            == 200
+        )
+        api_client.force_authenticate(user=owner)
+        assert (
+            api_client.patch(
+                reverse("task-detail", kwargs={"task_id": task_id}),
+                {"description": "Updated by owner"},
+                format="json",
+            ).status_code
+            == 200
+        )
+
+        # 2. Assigned person CANNOT remove themselves from the assigned task (403)
+        api_client.force_authenticate(user=pm)
+        assert (
+            api_client.patch(
+                reverse("task-detail", kwargs={"task_id": task_id}),
+                {"assignee_ids": [str(creator_member.id), str(other_member.id)]},
+                format="json",
+            ).status_code
+            == 403
+        )
+        assert TaskAssignee.objects.filter(task_id=task_id, user=pm).exists()
+
+        # 3. Removing a member from the project removes their task assignments
+        api_client.force_authenticate(user=owner)
+        assert (
+            api_client.delete(
+                reverse(
+                    "project-member-remove",
+                    kwargs={"project_id": project.id, "member_id": creator_pm.id},
+                )
+            ).status_code
+            == 204
+        )
+        assert not TaskAssignee.objects.filter(task_id=task_id, user=creator_member).exists()
+
+        # 4. A member removing themselves (leaving the project) removes their task assignments
+        api_client.force_authenticate(user=other_member)
+        assert (
+            api_client.delete(
+                reverse(
+                    "project-member-remove",
+                    kwargs={"project_id": project.id, "member_id": other_pm.id},
+                )
+            ).status_code
+            == 204
+        )
+        assert not ProjectMember.objects.filter(id=other_pm.id).exists()
+        assert not TaskAssignee.objects.filter(task_id=task_id, user=other_member).exists()
+        # PM is still assigned
+        assert TaskAssignee.objects.filter(task_id=task_id, user=pm).exists()
+        assert ProjectMember.objects.filter(id=pm_membership.id).exists()
