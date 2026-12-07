@@ -1,4 +1,5 @@
 import {
+  BarChart3,
   Bell,
   Building2,
   FolderKanban,
@@ -60,6 +61,7 @@ export function AppLayout() {
   const navItems = [
     { to: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
     { to: "/projects", label: "Projects", icon: FolderKanban },
+    { to: "/analytics", label: "Analytics", icon: BarChart3 },
     { to: "/workspaces", label: "Workspaces", icon: Building2 },
     { to: "/notifications", label: "Notifications", icon: Bell },
     ...(activeWorkspaceId
