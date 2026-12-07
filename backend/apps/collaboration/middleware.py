@@ -16,7 +16,7 @@ def _get_user_from_token(raw_token: str):
         user_id = access.get("user_id")
         if not user_id:
             return AnonymousUser()
-        user = User.objects.filter(id=user_id, is_active=True).first()
+        user = User.objects.filter(id=user_id, is_active=True, is_suspended=False).first()
         return user or AnonymousUser()
     except TokenError:
         return AnonymousUser()

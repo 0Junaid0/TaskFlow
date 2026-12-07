@@ -1,4 +1,4 @@
-from rest_framework.exceptions import NotFound
+from rest_framework.exceptions import NotFound, PermissionDenied
 from rest_framework.permissions import BasePermission
 
 from .models import WorkspaceMember
@@ -22,6 +22,9 @@ def resolve_workspace_membership(request, view) -> WorkspaceMember:
     membership = get_workspace_membership(workspace_id=workspace_id, user=request.user)
     if membership is None:
         raise NotFound("Workspace not found.")
+
+    if membership.workspace.is_suspended and request.method not in ("GET", "HEAD", "OPTIONS"):
+        raise PermissionDenied("This workspace has been suspended by a platform administrator.")
 
     request._workspace_membership_cache = membership
     request.workspace = membership.workspace

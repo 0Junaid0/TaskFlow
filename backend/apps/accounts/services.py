@@ -121,6 +121,16 @@ def authenticate_user(*, email: str, password: str, request=None) -> tuple[User,
     if not user.is_active:
         raise AuthenticationFailed("This account is inactive.")
 
+    if user.is_suspended:
+        log_audit_event(
+            action="auth.login_blocked_suspended",
+            actor=user,
+            target_type="User",
+            target_id=str(user.id),
+            request=request,
+        )
+        raise AuthenticationFailed("This account has been suspended.")
+
     get_or_create_profile(user)
     user.last_login = timezone.now()
     user.save(update_fields=["last_login"])
