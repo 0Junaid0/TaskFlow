@@ -9,6 +9,7 @@ from .models import Workspace, WorkspaceInvitation, WorkspaceMember
 class WorkspaceSerializer(serializers.ModelSerializer):
     current_user_role = serializers.SerializerMethodField()
     member_count = serializers.SerializerMethodField()
+    logo_url = serializers.SerializerMethodField()
 
     class Meta:
         model = Workspace
@@ -17,8 +18,10 @@ class WorkspaceSerializer(serializers.ModelSerializer):
             "name",
             "slug",
             "description",
+            "logo_url",
             "is_archived",
             "archived_at",
+            "is_suspended",
             "settings",
             "current_user_role",
             "member_count",
@@ -26,6 +29,12 @@ class WorkspaceSerializer(serializers.ModelSerializer):
             "updated_at",
         ]
         read_only_fields = fields
+
+    def get_logo_url(self, obj: Workspace) -> str | None:
+        if not obj.logo:
+            return None
+        request = self.context.get("request")
+        return request.build_absolute_uri(obj.logo.url) if request else obj.logo.url
 
     def get_current_user_role(self, obj: Workspace) -> str | None:
         if hasattr(obj, "current_user_role"):
@@ -54,6 +63,15 @@ class WorkspaceUpdateSerializer(serializers.Serializer):
 
 class WorkspaceDeleteSerializer(serializers.Serializer):
     confirm_name = serializers.CharField(max_length=120)
+
+
+class WorkspaceOwnershipTransferSerializer(serializers.Serializer):
+    member_id = serializers.UUIDField()
+    confirm_name = serializers.CharField(max_length=120)
+
+
+class WorkspaceLogoUploadSerializer(serializers.Serializer):
+    logo = serializers.ImageField()
 
 
 class WorkspaceMemberSerializer(serializers.ModelSerializer):

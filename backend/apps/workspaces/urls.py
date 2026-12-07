@@ -13,8 +13,10 @@ from .views import (
     WorkspaceInvitationListCreateView,
     WorkspaceInvitationRevokeView,
     WorkspaceListCreateView,
+    WorkspaceLogoUploadView,
     WorkspaceMemberDetailView,
     WorkspaceMemberListView,
+    WorkspaceOwnershipTransferView,
     WorkspaceUnarchiveView,
 )
 
@@ -29,6 +31,16 @@ urlpatterns = [
         "<uuid:workspace_id>/unarchive/",
         WorkspaceUnarchiveView.as_view(),
         name="workspace-unarchive",
+    ),
+    path(
+        "<uuid:workspace_id>/transfer-ownership/",
+        WorkspaceOwnershipTransferView.as_view(),
+        name="workspace-transfer-ownership",
+    ),
+    path(
+        "<uuid:workspace_id>/logo/",
+        WorkspaceLogoUploadView.as_view(),
+        name="workspace-logo",
     ),
     path(
         "<uuid:workspace_id>/members/",

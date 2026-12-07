@@ -320,3 +320,59 @@ class TestWorkspaceInvitationsAndActivity:
             WorkspaceInvitation.objects.get(id=inv2["id"]).status
             == WorkspaceInvitation.Status.REVOKED
         )
+
+    def test_ownership_transfer_and_admin_creation_policy(self, api_client):
+        owner = UserFactory(email="tr_owner@example.com")
+        admin = UserFactory(email="tr_admin@example.com")
+        member = UserFactory(email="tr_member@example.com")
+        ws = WorkspaceFactory(name="Gov Corp", created_by=owner)
+        owner_m = WorkspaceMemberFactory(workspace=ws, user=owner, role=WorkspaceMember.Role.OWNER)
+        admin_m = WorkspaceMemberFactory(workspace=ws, user=admin, role=WorkspaceMember.Role.ADMIN)
+        member_m = WorkspaceMemberFactory(
+            workspace=ws, user=member, role=WorkspaceMember.Role.MEMBER
+        )
+
+        # Admin cannot promote member to Admin when allow_admins_create_admins is False (default)
+        api_client.force_authenticate(user=admin)
+        assert (
+            api_client.patch(
+                reverse(
+                    "workspace-member-detail",
+                    kwargs={"workspace_id": ws.id, "member_id": member_m.id},
+                ),
+                {"role": WorkspaceMember.Role.ADMIN},
+                format="json",
+            ).status_code
+            == 403
+        )
+        # Admin cannot transfer ownership
+        assert (
+            api_client.post(
+                reverse("workspace-transfer-ownership", kwargs={"workspace_id": ws.id}),
+                {"member_id": str(member_m.id), "confirm_name": "Gov Corp"},
+                format="json",
+            ).status_code
+            == 403
+        )
+
+        # Owner transfer fails with wrong confirm_name
+        api_client.force_authenticate(user=owner)
+        assert (
+            api_client.post(
+                reverse("workspace-transfer-ownership", kwargs={"workspace_id": ws.id}),
+                {"member_id": str(admin_m.id), "confirm_name": "Wrong"},
+                format="json",
+            ).status_code
+            == 400
+        )
+
+        # Owner transfer succeeds with exact confirm_name -> swaps roles cleanly
+        ok = api_client.post(
+            reverse("workspace-transfer-ownership", kwargs={"workspace_id": ws.id}),
+            {"member_id": str(admin_m.id), "confirm_name": "Gov Corp"},
+            format="json",
+        )
+        assert ok.status_code == 200
+        assert ok.json()["role"] == WorkspaceMember.Role.OWNER
+        owner_m.refresh_from_db()
+        assert owner_m.role == WorkspaceMember.Role.ADMIN

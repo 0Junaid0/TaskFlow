@@ -2,6 +2,7 @@ from django.shortcuts import get_object_or_404
 from drf_spectacular.utils import extend_schema
 from rest_framework import status
 from rest_framework.pagination import PageNumberPagination
+from rest_framework.parsers import FormParser, MultiPartParser
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -16,8 +17,10 @@ from .serializers import (
     WorkspaceInvitationActionSerializer,
     WorkspaceInvitationCreateSerializer,
     WorkspaceInvitationSerializer,
+    WorkspaceLogoUploadSerializer,
     WorkspaceMemberRoleUpdateSerializer,
     WorkspaceMemberSerializer,
+    WorkspaceOwnershipTransferSerializer,
     WorkspaceSerializer,
     WorkspaceUpdateSerializer,
 )
@@ -364,3 +367,55 @@ class WorkspaceActivityListView(APIView):
     def get(self, request, workspace_id):
         qs = selectors.list_workspace_activity(workspace=request.workspace)
         return _paginate_queryset(qs, request, WorkspaceActivitySerializer)
+
+
+class WorkspaceOwnershipTransferView(APIView):
+    permission_classes = [IsAuthenticated, IsWorkspaceMember, HasWorkspaceRole]
+    allowed_roles = {WorkspaceMember.Role.OWNER}
+
+    @extend_schema(
+        tags=["workspaces"],
+        summary="Transfer workspace ownership to another member (Owner only)",
+        request=WorkspaceOwnershipTransferSerializer,
+        responses={200: WorkspaceMemberSerializer},
+    )
+    def post(self, request, workspace_id):
+        serializer = WorkspaceOwnershipTransferSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        target = get_object_or_404(
+            WorkspaceMember.objects.select_related("user", "user__profile"),
+            id=serializer.validated_data["member_id"],
+            workspace=request.workspace,
+        )
+        updated = services.transfer_ownership(
+            workspace=request.workspace,
+            actor_membership=request.workspace_membership,
+            target_membership=target,
+            confirm_name=serializer.validated_data["confirm_name"],
+            request=request,
+        )
+        return Response(WorkspaceMemberSerializer(updated, context={"request": request}).data)
+
+
+class WorkspaceLogoUploadView(APIView):
+    permission_classes = [IsAuthenticated, IsWorkspaceMember, HasWorkspaceRole]
+    allowed_roles = ADMIN_ROLES
+    parser_classes = [MultiPartParser, FormParser]
+
+    @extend_schema(
+        tags=["workspaces"],
+        summary="Upload or replace workspace logo",
+        request=WorkspaceLogoUploadSerializer,
+        responses={200: WorkspaceSerializer},
+    )
+    def post(self, request, workspace_id):
+        serializer = WorkspaceLogoUploadSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        services.update_workspace_logo(
+            workspace=request.workspace,
+            actor_membership=request.workspace_membership,
+            image_file=serializer.validated_data["logo"],
+            request=request,
+        )
+        workspace = selectors.get_workspace_for_user(workspace_id=workspace_id, user=request.user)
+        return Response(WorkspaceSerializer(workspace, context={"request": request}).data)

@@ -6,6 +6,7 @@ from django.conf import settings
 from django.db import transaction
 from django.utils import timezone
 from django.utils.text import slugify
+from PIL import Image, UnidentifiedImageError
 from rest_framework.exceptions import PermissionDenied, ValidationError
 
 from apps.audit.services import log_audit_event
@@ -17,6 +18,8 @@ INVITATION_TTL_DAYS = 7
 ALLOWED_WORKSPACE_SETTINGS_KEYS = {
     "default_task_status",
     "allow_guest_comments",
+    "allow_admins_create_admins",
+    "member_can_create_tasks",
     "timezone",
 }
 
@@ -198,6 +201,15 @@ def invite_member(
 
     if role == WorkspaceMember.Role.OWNER and actor_membership.role != WorkspaceMember.Role.OWNER:
         raise PermissionDenied("Only a workspace owner can invite another owner.")
+
+    if (
+        role == WorkspaceMember.Role.ADMIN
+        and actor_membership.role == WorkspaceMember.Role.ADMIN
+        and not workspace.settings.get("allow_admins_create_admins", False)
+    ):
+        raise PermissionDenied(
+            "Workspace admins cannot invite other admins unless permitted by the owner."
+        )
 
     normalized_email = email.strip().lower()
 
@@ -425,6 +437,15 @@ def update_member_role(
         raise PermissionDenied("Only a workspace owner can assign or modify the Owner role.")
 
     if (
+        not is_actor_owner
+        and new_role == WorkspaceMember.Role.ADMIN
+        and not workspace.settings.get("allow_admins_create_admins", False)
+    ):
+        raise PermissionDenied(
+            "Workspace admins cannot promote members to Admin unless permitted by the owner."
+        )
+
+    if (
         target_membership.role == WorkspaceMember.Role.OWNER
         and new_role != WorkspaceMember.Role.OWNER
     ):
@@ -500,3 +521,89 @@ def remove_member(
         metadata={"email": removed_email},
         request=request,
     )
+
+
+@transaction.atomic
+def transfer_ownership(
+    *,
+    workspace: Workspace,
+    actor_membership: WorkspaceMember,
+    target_membership: WorkspaceMember,
+    confirm_name: str,
+    request=None,
+) -> WorkspaceMember:
+    _require_not_archived(workspace)
+    if actor_membership.role != WorkspaceMember.Role.OWNER:
+        raise PermissionDenied("Only the workspace owner can transfer ownership.")
+
+    if confirm_name.strip() != workspace.name:
+        raise ValidationError(
+            {"confirm_name": ["Confirmation name must exactly match the workspace name."]}
+        )
+
+    if target_membership.workspace_id != workspace.id:
+        raise ValidationError({"member_id": ["Target member does not belong to this workspace."]})
+
+    if target_membership.user_id == actor_membership.user_id:
+        raise ValidationError({"member_id": ["You are already the owner of this workspace."]})
+
+    target_membership.role = WorkspaceMember.Role.OWNER
+    target_membership.save(update_fields=["role", "updated_at"])
+
+    actor_membership.role = WorkspaceMember.Role.ADMIN
+    actor_membership.save(update_fields=["role", "updated_at"])
+
+    log_audit_event(
+        action="workspace.ownership_transferred",
+        actor=actor_membership.user,
+        workspace_id=workspace.id,
+        target_type="Workspace",
+        target_id=str(workspace.id),
+        metadata={
+            "previous_owner_email": actor_membership.user.email,
+            "new_owner_email": target_membership.user.email,
+        },
+        request=request,
+    )
+    return target_membership
+
+
+@transaction.atomic
+def update_workspace_logo(
+    *,
+    workspace: Workspace,
+    actor_membership: WorkspaceMember,
+    image_file,
+    request=None,
+) -> Workspace:
+    _require_not_archived(workspace)
+    if actor_membership.role not in {WorkspaceMember.Role.OWNER, WorkspaceMember.Role.ADMIN}:
+        raise PermissionDenied("Only workspace owners and admins can update the workspace logo.")
+
+    if image_file.size > settings.MAX_AVATAR_UPLOAD_SIZE_BYTES:
+        raise ValidationError({"logo": ["Logo image must be 2 MB or smaller."]})
+
+    try:
+        image_file.seek(0)
+        with Image.open(image_file) as img:
+            img.verify()
+            if img.format not in {"JPEG", "PNG", "WEBP"}:
+                raise ValidationError({"logo": ["Only JPEG, PNG, and WebP images are allowed."]})
+        image_file.seek(0)
+    except (UnidentifiedImageError, OSError) as exc:
+        raise ValidationError({"logo": ["Uploaded file is not a valid image."]}) from exc
+
+    if workspace.logo:
+        workspace.logo.delete(save=False)
+
+    workspace.logo = image_file
+    workspace.save(update_fields=["logo", "updated_at"])
+    log_audit_event(
+        action="workspace.logo_updated",
+        actor=actor_membership.user,
+        workspace_id=workspace.id,
+        target_type="Workspace",
+        target_id=str(workspace.id),
+        request=request,
+    )
+    return workspace

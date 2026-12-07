@@ -1,5 +1,6 @@
 import hashlib
 import secrets
+import uuid
 
 from django.conf import settings
 from django.db import models
@@ -9,12 +10,18 @@ from django.utils import timezone
 from apps.common.models import UUIDTimeStampedModel
 
 
+def workspace_logo_upload_path(instance, filename: str) -> str:
+    ext = filename.rsplit(".", 1)[-1].lower() if "." in filename else "png"
+    return f"workspace_logos/{instance.id}/{uuid.uuid4().hex}.{ext}"
+
+
 class Workspace(UUIDTimeStampedModel):
     """Top-level tenant boundary owning projects, tasks, and team members."""
 
     name = models.CharField(max_length=120)
     slug = models.SlugField(max_length=140, unique=True, db_index=True)
     description = models.TextField(max_length=1000, blank=True)
+    logo = models.ImageField(upload_to=workspace_logo_upload_path, null=True, blank=True)
     created_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.SET_NULL,
