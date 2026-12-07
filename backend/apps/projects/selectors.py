@@ -66,6 +66,8 @@ def list_workspace_projects(
     qs = qs.distinct()
     if ordering and ordering in ALLOWED_PROJECT_ORDERINGS:
         qs = qs.order_by(ordering)
+    else:
+        qs = qs.order_by("-created_at")
 
     return qs
 
@@ -92,7 +94,7 @@ def list_personal_projects(
     if search:
         term = search.strip()
         qs = qs.filter(Q(name__icontains=term) | Q(key__icontains=term))
-    return qs
+    return qs.order_by("-created_at")
 
 
 def get_project_by_id(*, project_id: UUID | str) -> Project | None:

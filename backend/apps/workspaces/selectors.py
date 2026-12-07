@@ -32,7 +32,7 @@ def list_user_workspaces(
         qs = qs.filter(is_archived=is_archived)
     if search:
         qs = qs.filter(name__icontains=search.strip())
-    return qs
+    return qs.order_by("-created_at")
 
 
 def get_workspace_membership(*, workspace_id: UUID | str, user) -> WorkspaceMember | None:

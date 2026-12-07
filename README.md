@@ -4,7 +4,7 @@
 
 TaskFlow is a production-oriented, multi-tenant project management SaaS built as a Django REST Framework modular monolith with a React + TypeScript single-page frontend.
 
-> **Status:** Phase 8 (analytics dashboard) complete. See [DEVELOPMENT_ROADMAP.md](./DEVELOPMENT_ROADMAP.md).
+> **Status:** All 10 phases complete (Auth, Multi-tenant Workspaces, Projects, Tasks, Kanban/List/Calendar/Timeline Views, Real-time Collaboration & Notifications, Analytics, Platform Admin & Personal Mode, AI Assistant, Security/IDOR Testing & Optimization). See [DEVELOPMENT_ROADMAP.md](./DEVELOPMENT_ROADMAP.md).
 
 ## Tech Stack
 
@@ -92,6 +92,8 @@ cd frontend
 npm run lint
 npm run test
 npm run build
+# Optional Playwright E2E (requires running backend + frontend)
+npm run test:e2e
 ```
 
 By default backend tests use an in-memory SQLite database for speed; set `TEST_DATABASE_URL` to run them against PostgreSQL (CI does this).

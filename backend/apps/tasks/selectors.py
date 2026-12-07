@@ -91,6 +91,8 @@ def list_project_tasks(
     qs = qs.distinct()
     if ordering and ordering in ALLOWED_TASK_ORDERINGS:
         qs = qs.order_by(ordering)
+    else:
+        qs = qs.order_by("position", "-created_at")
     return qs
 
 
