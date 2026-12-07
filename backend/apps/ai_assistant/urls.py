@@ -1,1 +1,61 @@
-urlpatterns = []
+from django.urls import path
+
+from .views import (
+    ProjectAIHistoryView,
+    ProjectApplyGeneratedTasksView,
+    ProjectDeadlineRisksView,
+    ProjectGenerateDescriptionView,
+    ProjectGenerateTasksView,
+    ProjectSuggestPrioritiesView,
+    ProjectSummarizeProgressView,
+    ProjectWeeklyReportView,
+    WorkspaceAIHistoryView,
+)
+
+urlpatterns = [
+    path(
+        "projects/<uuid:project_id>/generate-tasks/",
+        ProjectGenerateTasksView.as_view(),
+        name="ai-generate-tasks",
+    ),
+    path(
+        "projects/<uuid:project_id>/apply-tasks/",
+        ProjectApplyGeneratedTasksView.as_view(),
+        name="ai-apply-tasks",
+    ),
+    path(
+        "projects/<uuid:project_id>/suggest-priorities/",
+        ProjectSuggestPrioritiesView.as_view(),
+        name="ai-suggest-priorities",
+    ),
+    path(
+        "projects/<uuid:project_id>/generate-description/",
+        ProjectGenerateDescriptionView.as_view(),
+        name="ai-generate-description",
+    ),
+    path(
+        "projects/<uuid:project_id>/summarize-progress/",
+        ProjectSummarizeProgressView.as_view(),
+        name="ai-summarize-progress",
+    ),
+    path(
+        "projects/<uuid:project_id>/deadline-risks/",
+        ProjectDeadlineRisksView.as_view(),
+        name="ai-deadline-risks",
+    ),
+    path(
+        "projects/<uuid:project_id>/weekly-report/",
+        ProjectWeeklyReportView.as_view(),
+        name="ai-weekly-report",
+    ),
+    path(
+        "projects/<uuid:project_id>/history/",
+        ProjectAIHistoryView.as_view(),
+        name="ai-project-history",
+    ),
+    path(
+        "workspaces/<uuid:workspace_id>/history/",
+        WorkspaceAIHistoryView.as_view(),
+        name="ai-workspace-history",
+    ),
+]

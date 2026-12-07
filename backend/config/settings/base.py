@@ -168,6 +168,7 @@ REST_FRAMEWORK = {
         "auth_register": "5/minute",
         "auth_password_reset": "5/minute",
         "auth_email_resend": "5/minute",
+        "ai_assistant": "30/minute",
     },
 }
 

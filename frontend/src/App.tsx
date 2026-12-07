@@ -5,6 +5,7 @@ import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { ProtectedRoute } from "@/components/ProtectedRoute";
 import { AcceptInvitationPage } from "@/pages/AcceptInvitationPage";
+import { AIAssistantPage } from "@/pages/AIAssistantPage";
 import { AnalyticsPage } from "@/pages/AnalyticsPage";
 import { DashboardPage } from "@/pages/DashboardPage";
 import { ForgotPasswordPage } from "@/pages/ForgotPasswordPage";
@@ -72,6 +73,7 @@ export function App() {
               <Route path="/projects/:projectId/timeline" element={<ProjectTimelinePage />} />
               <Route path="/tasks/:taskId" element={<TaskDetailPage />} />
               <Route path="/analytics" element={<AnalyticsPage />} />
+              <Route path="/ai" element={<AIAssistantPage />} />
               <Route path="/workspaces" element={<WorkspacesPage />} />
               <Route path="/workspaces/:workspaceId/settings" element={<WorkspaceSettingsPage />} />
               <Route path="/notifications" element={<NotificationsPage />} />

@@ -11,6 +11,7 @@ import {
   Moon,
   Settings,
   ShieldCheck,
+  Sparkles,
   Sun,
   User as UserIcon,
 } from "lucide-react";
@@ -75,6 +76,7 @@ export function AppLayout() {
     { to: "/personal", label: "Personal", icon: FolderLock },
     { to: "/projects", label: "Projects", icon: FolderKanban },
     ...(!isGuest ? [{ to: "/analytics", label: "Analytics", icon: BarChart3 }] : []),
+    ...(!isGuest ? [{ to: "/ai", label: "AI Assistant", icon: Sparkles }] : []),
     { to: "/workspaces", label: "Workspaces", icon: Building2 },
     { to: "/notifications", label: "Notifications", icon: Bell },
     ...(activeWorkspaceId && isAdminOrOwner
