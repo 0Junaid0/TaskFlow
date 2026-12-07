@@ -3,9 +3,10 @@ from django.core.files.uploadedfile import SimpleUploadedFile
 from django.urls import reverse
 from rest_framework.test import APIClient
 
+from apps.accounts.models import User
 from apps.accounts.tests.factories import UserFactory
 from apps.projects.models import ProjectMember
-from apps.projects.tests.factories import ProjectFactory
+from apps.projects.tests.factories import ProjectFactory, ProjectMemberFactory
 from apps.tasks.models import Task
 from apps.tasks.tests.factories import TaskFactory
 from apps.workspaces.models import WorkspaceMember
@@ -136,6 +137,7 @@ class TestStage4TaskPoliciesAndBlockedStatus:
         WorkspaceMemberFactory(workspace=ws, user=member1, role=WorkspaceMember.Role.MEMBER)
         WorkspaceMemberFactory(workspace=ws, user=member2, role=WorkspaceMember.Role.MEMBER)
         project = ProjectFactory(workspace=ws, name="Strict", key="STR", created_by=owner)
+        ProjectMemberFactory(project=project, user=member1, role=ProjectMember.Role.CONTRIBUTOR)
 
         api_client.force_authenticate(user=member1)
         # Member1 cannot assign a task to Member2 by default (403)
@@ -158,3 +160,129 @@ class TestStage4TaskPoliciesAndBlockedStatus:
         )
         assert ok.status_code == 201
         assert ok.json()["status"] == Task.Status.BLOCKED
+
+    def test_strict_project_membership_creator_only_edit_and_protected_removal(self, api_client):
+        owner = UserFactory(email="strict_owner@example.com")
+        admin = UserFactory(email="strict_admin@example.com")
+        pm = UserFactory(email="strict_pm@example.com")
+        member = UserFactory(email="strict_member@example.com")
+        padmin = UserFactory(
+            email="strict_padmin@example.com",
+            platform_role=User.PlatformRole.PLATFORM_ADMIN,
+        )
+
+        ws = WorkspaceFactory(name="Strict Co", created_by=owner)
+        WorkspaceMemberFactory(workspace=ws, user=owner, role=WorkspaceMember.Role.OWNER)
+        WorkspaceMemberFactory(workspace=ws, user=admin, role=WorkspaceMember.Role.ADMIN)
+        WorkspaceMemberFactory(workspace=ws, user=pm, role=WorkspaceMember.Role.PROJECT_MANAGER)
+        WorkspaceMemberFactory(workspace=ws, user=member, role=WorkspaceMember.Role.MEMBER)
+        WorkspaceMemberFactory(workspace=ws, user=padmin, role=WorkspaceMember.Role.ADMIN)
+
+        project = ProjectFactory(
+            workspace=ws, name="Protected Proj", key="PRT", manager=pm, created_by=owner
+        )
+        owner_pm = ProjectMemberFactory(
+            project=project, user=owner, role=ProjectMember.Role.MANAGER
+        )
+        admin_pm = ProjectMemberFactory(
+            project=project, user=admin, role=ProjectMember.Role.MANAGER
+        )
+        ProjectMemberFactory(project=project, user=pm, role=ProjectMember.Role.MANAGER)
+        task = TaskFactory(project=project, title="Secret task", reporter=owner)
+
+        # Rule 1 & 2: Member NOT added to project cannot list or access project or its tasks (404)
+        api_client.force_authenticate(user=member)
+        assert (
+            api_client.get(reverse("workspace-projects", kwargs={"workspace_id": ws.id})).json()[
+                "count"
+            ]
+            == 0
+        )
+        assert (
+            api_client.get(reverse("project-detail", kwargs={"project_id": project.id})).status_code
+            == 404
+        )
+        assert (
+            api_client.get(reverse("task-detail", kwargs={"task_id": task.id})).status_code == 404
+        )
+
+        # Add member -> member can access; remove member -> member immediately gets 404 again
+        member_pm = ProjectMemberFactory(
+            project=project, user=member, role=ProjectMember.Role.CONTRIBUTOR
+        )
+        assert (
+            api_client.get(reverse("project-detail", kwargs={"project_id": project.id})).status_code
+            == 200
+        )
+        api_client.force_authenticate(user=pm)
+        assert (
+            api_client.delete(
+                reverse(
+                    "project-member-remove",
+                    kwargs={"project_id": project.id, "member_id": member_pm.id},
+                )
+            ).status_code
+            == 204
+        )
+        api_client.force_authenticate(user=member)
+        assert (
+            api_client.get(reverse("project-detail", kwargs={"project_id": project.id})).status_code
+            == 404
+        )
+        assert (
+            api_client.get(reverse("task-detail", kwargs={"task_id": task.id})).status_code == 404
+        )
+
+        # Rule 3: PM cannot remove Owner, Admin, or project creator (403)
+        api_client.force_authenticate(user=pm)
+        assert (
+            api_client.delete(
+                reverse(
+                    "project-member-remove",
+                    kwargs={"project_id": project.id, "member_id": owner_pm.id},
+                )
+            ).status_code
+            == 403
+        )
+        assert (
+            api_client.delete(
+                reverse(
+                    "project-member-remove",
+                    kwargs={"project_id": project.id, "member_id": admin_pm.id},
+                )
+            ).status_code
+            == 403
+        )
+
+        # Workspace Owner CAN remove Admin from project (204)
+        api_client.force_authenticate(user=owner)
+        assert (
+            api_client.delete(
+                reverse(
+                    "project-member-remove",
+                    kwargs={"project_id": project.id, "member_id": admin_pm.id},
+                )
+            ).status_code
+            == 204
+        )
+
+        # Rule 4: Only the project creator (owner) can PATCH project details; Admin & PM get 403
+        for non_creator in (admin, pm):
+            api_client.force_authenticate(user=non_creator)
+            assert (
+                api_client.patch(
+                    reverse("project-detail", kwargs={"project_id": project.id}),
+                    {"name": "Unauthorized Rename"},
+                    format="json",
+                ).status_code
+                == 403
+            )
+        api_client.force_authenticate(user=owner)
+        assert (
+            api_client.patch(
+                reverse("project-detail", kwargs={"project_id": project.id}),
+                {"name": "Creator Rename"},
+                format="json",
+            ).status_code
+            == 200
+        )

@@ -2,8 +2,9 @@ from rest_framework.exceptions import NotFound, PermissionDenied
 from rest_framework.permissions import BasePermission
 
 from apps.projects.models import ProjectMember
+from apps.projects.permissions import user_has_project_access
 from apps.workspaces.models import WorkspaceMember
-from apps.workspaces.permissions import ADMIN_ROLES, CONTRIBUTOR_ROLES, MANAGER_ROLES
+from apps.workspaces.permissions import CONTRIBUTOR_ROLES, MANAGER_ROLES
 from apps.workspaces.selectors import get_workspace_membership
 
 from .models import Task
@@ -47,9 +48,7 @@ def resolve_task_and_membership(request, view) -> tuple[Task, WorkspaceMember | 
         raise PermissionDenied("This workspace has been suspended by a platform administrator.")
 
     project_member = ProjectMember.objects.filter(project=project, user=request.user).first()
-    if membership.role == WorkspaceMember.Role.GUEST and project_member is None:
-        raise NotFound("Task not found.")
-    if project.is_private and membership.role not in ADMIN_ROLES and project_member is None:
+    if not user_has_project_access(project, membership, project_member, request.user):
         raise NotFound("Task not found.")
 
     request._task_cache = (task, membership)

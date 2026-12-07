@@ -24,6 +24,7 @@ class ProjectSerializer(serializers.ModelSerializer):
             "status",
             "priority",
             "settings",
+            "created_by_id",
             "manager",
             "start_date",
             "deadline",
@@ -81,6 +82,7 @@ class ProjectDeleteSerializer(serializers.Serializer):
 
 class ProjectMemberSerializer(serializers.ModelSerializer):
     user = UserSerializer(read_only=True)
+    workspace_role = serializers.SerializerMethodField()
 
     class Meta:
         model = ProjectMember
@@ -89,11 +91,26 @@ class ProjectMemberSerializer(serializers.ModelSerializer):
             "project_id",
             "user",
             "role",
+            "workspace_role",
             "can_comment",
             "can_upload_attachments",
             "created_at",
         ]
         read_only_fields = fields
+
+    def get_workspace_role(self, obj: ProjectMember) -> str | None:
+        if not obj.project.workspace_id:
+            return None
+        from apps.workspaces.models import WorkspaceMember
+
+        return (
+            WorkspaceMember.objects.filter(
+                workspace_id=obj.project.workspace_id,
+                user_id=obj.user_id,
+            )
+            .values_list("role", flat=True)
+            .first()
+        )
 
 
 class ProjectInvitationSerializer(serializers.ModelSerializer):

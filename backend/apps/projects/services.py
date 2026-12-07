@@ -12,7 +12,11 @@ from apps.workspaces.models import Workspace, WorkspaceMember
 from apps.workspaces.permissions import ADMIN_ROLES, MANAGER_ROLES
 
 from .models import Project, ProjectInvitation, ProjectMember
-from .permissions import user_can_manage_project
+from .permissions import (
+    user_can_edit_project_details,
+    user_can_manage_project,
+    user_can_remove_protected_project_member,
+)
 
 PROJECT_INVITATION_TTL_DAYS = 7
 
@@ -209,8 +213,8 @@ def update_project(
     _require_workspace_active(project.workspace)
     _require_project_not_archived(project)
     user = actor_user or (actor_membership.user if actor_membership else None)
-    if not user_can_manage_project(project, actor_membership, user=user):
-        raise PermissionDenied("You do not have permission to update this project.")
+    if not user_can_edit_project_details(project, user):
+        raise PermissionDenied("Only the creator of this project can change project details.")
 
     new_start = data.get("start_date", project.start_date)
     new_deadline = data.get("deadline", project.deadline)
@@ -514,6 +518,7 @@ def remove_project_member(
     project: Project,
     target_member: ProjectMember,
     actor_membership: WorkspaceMember,
+    actor_user=None,
     request=None,
 ) -> None:
     _require_workspace_active(project.workspace)
@@ -521,8 +526,31 @@ def remove_project_member(
     if target_member.project_id != project.id:
         raise ValidationError({"detail": "Member does not belong to this project."})
 
-    if not user_can_manage_project(project, actor_membership):
+    user = actor_user or actor_membership.user
+    if not user_can_manage_project(project, actor_membership, user=user):
         raise PermissionDenied("You do not have permission to remove project members.")
+
+    # Protected members: Workspace Owner, Workspace Admin, or the project creator.
+    # Only the Workspace Owner or a Platform Administrator can remove them.
+    target_ws_role = (
+        WorkspaceMember.objects.filter(
+            workspace_id=project.workspace_id,
+            user_id=target_member.user_id,
+        )
+        .values_list("role", flat=True)
+        .first()
+    )
+    is_protected_target = (
+        target_member.user_id == project.created_by_id
+        or target_ws_role in ADMIN_ROLES
+    )
+    if is_protected_target and not user_can_remove_protected_project_member(
+        actor_membership, user=user
+    ):
+        raise PermissionDenied(
+            "Only the workspace owner or a platform administrator can remove "
+            "an owner, workspace admin, or the project creator."
+        )
 
     removed_email = target_member.user.email
     if project.manager_id == target_member.user_id:
@@ -532,7 +560,7 @@ def remove_project_member(
     target_member.delete()
     log_audit_event(
         action="project.member_removed",
-        actor=actor_membership.user,
+        actor=user,
         workspace_id=project.workspace_id,
         target_type="Project",
         target_id=str(project.id),

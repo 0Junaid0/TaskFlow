@@ -90,6 +90,7 @@ class WorkspaceProjectListCreateView(APIView):
 
 class ProjectDetailView(APIView):
     permission_classes = [IsAuthenticated, IsProjectWorkspaceMember, HasProjectAccess]
+    is_project_detail = True
     is_project_delete = True
 
     @extend_schema(
@@ -230,6 +231,7 @@ class ProjectMemberRemoveView(APIView):
             project=request.project,
             target_member=target,
             actor_membership=request.workspace_membership,
+            actor_user=request.user,
             request=request,
         )
         return Response(status=status.HTTP_204_NO_CONTENT)

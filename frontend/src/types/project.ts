@@ -6,7 +6,10 @@ export type ProjectMemberRole = "manager" | "contributor" | "viewer";
 
 export interface Project {
   id: string;
-  workspace_id: string;
+  workspace_id: string | null;
+  is_personal?: boolean;
+  personal_owner_id?: string | null;
+  created_by_id?: string | null;
   name: string;
   key: string;
   description: string;
@@ -27,6 +30,7 @@ export interface ProjectMember {
   project_id: string;
   user: User;
   role: ProjectMemberRole;
+  workspace_role?: string | null;
   created_at: string;
 }
 

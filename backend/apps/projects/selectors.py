@@ -38,14 +38,16 @@ def list_workspace_projects(
         .annotate(member_count=Count("memberships", distinct=True))
     )
 
-    # Project-scoped visibility enforcement:
-    # - Guests ONLY see projects they are explicitly a ProjectMember of.
-    # - Non-Admin workspace members only see public projects OR private projects they belong to.
-    if membership is not None:
-        if membership.role == WorkspaceMember.Role.GUEST:
-            qs = qs.filter(memberships__user=membership.user)
-        elif membership.role not in ADMIN_ROLES:
-            qs = qs.filter(Q(is_private=False) | Q(memberships__user=membership.user))
+    # Strict project-scoped visibility:
+    # - Workspace Owner and Admin see all workspace projects.
+    # - Project Managers, Members, and Guests ONLY see projects they are explicitly added to
+    #   (or created / manage). Removing a user from ProjectMember immediately revokes access.
+    if membership is not None and membership.role not in ADMIN_ROLES:
+        qs = qs.filter(
+            Q(memberships__user=membership.user)
+            | Q(created_by=membership.user)
+            | Q(manager=membership.user)
+        )
 
     if status:
         qs = qs.filter(status=status)

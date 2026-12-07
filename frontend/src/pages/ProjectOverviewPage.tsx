@@ -64,12 +64,21 @@ export function ProjectOverviewPage() {
   const addMember = useAddProjectMember(projectId);
   const removeMember = useRemoveProjectMember(projectId);
 
-  const isAdmin =
-    workspace?.current_user_role === "owner" || workspace?.current_user_role === "admin";
+  const isOwner = workspace?.current_user_role === "owner";
+  const isPlatformAdmin = currentUser?.platform_role === "platform_admin";
+  const isAdmin = isOwner || workspace?.current_user_role === "admin";
   const canManage =
     isAdmin ||
     workspace?.current_user_role === "project_manager" ||
     (project?.manager?.id != null && project.manager.id === currentUser?.id);
+  const canEditDetails = Boolean(
+    currentUser &&
+      project &&
+      (project.is_personal
+        ? project.personal_owner_id === currentUser.id
+        : project.created_by_id === currentUser.id)
+  );
+  const canRemoveProtected = isOwner || isPlatformAdmin;
 
   const form = useForm<ProjectFormValues>({
     resolver: zodResolver(projectFormSchema),
@@ -238,7 +247,7 @@ export function ProjectOverviewPage() {
               <Label htmlFor="edit-name">Project name</Label>
               <Input
                 id="edit-name"
-                disabled={!canManage || isArchived}
+                disabled={!canEditDetails || isArchived}
                 {...form.register("name")}
               />
             </div>
@@ -248,7 +257,7 @@ export function ProjectOverviewPage() {
               <textarea
                 id="edit-desc"
                 rows={3}
-                disabled={!canManage || isArchived}
+                disabled={!canEditDetails || isArchived}
                 className="flex w-full rounded-md border border-border bg-background px-3 py-2 text-sm disabled:opacity-50"
                 {...form.register("description")}
               />
@@ -259,7 +268,7 @@ export function ProjectOverviewPage() {
                 <Label htmlFor="edit-status">Status</Label>
                 <select
                   id="edit-status"
-                  disabled={!canManage || isArchived}
+                  disabled={!canEditDetails || isArchived}
                   {...form.register("status")}
                   className="flex h-10 w-full rounded-md border border-border bg-background px-3 text-sm disabled:opacity-50"
                 >
@@ -274,7 +283,7 @@ export function ProjectOverviewPage() {
                 <Label htmlFor="edit-priority">Priority</Label>
                 <select
                   id="edit-priority"
-                  disabled={!canManage || isArchived}
+                  disabled={!canEditDetails || isArchived}
                   {...form.register("priority")}
                   className="flex h-10 w-full rounded-md border border-border bg-background px-3 text-sm disabled:opacity-50"
                 >
@@ -289,7 +298,7 @@ export function ProjectOverviewPage() {
                 <Label htmlFor="edit-manager">Project manager</Label>
                 <select
                   id="edit-manager"
-                  disabled={!canManage || isArchived}
+                  disabled={!canEditDetails || isArchived}
                   {...form.register("manager_id")}
                   className="flex h-10 w-full rounded-md border border-border bg-background px-3 text-sm disabled:opacity-50"
                 >
@@ -309,7 +318,7 @@ export function ProjectOverviewPage() {
                 <Input
                   id="edit-start"
                   type="date"
-                  disabled={!canManage || isArchived}
+                  disabled={!canEditDetails || isArchived}
                   {...form.register("start_date")}
                 />
               </div>
@@ -318,7 +327,7 @@ export function ProjectOverviewPage() {
                 <Input
                   id="edit-deadline"
                   type="date"
-                  disabled={!canManage || isArchived}
+                  disabled={!canEditDetails || isArchived}
                   {...form.register("deadline")}
                 />
                 {form.formState.errors.deadline && (
@@ -334,13 +343,13 @@ export function ProjectOverviewPage() {
                   type="number"
                   min={0}
                   max={100}
-                  disabled={!canManage || isArchived}
+                  disabled={!canEditDetails || isArchived}
                   {...form.register("progress")}
                 />
               </div>
             </div>
 
-            {canManage && !isArchived && (
+            {canEditDetails && !isArchived && (
               <Button type="submit" disabled={updateProject.isPending}>
                 {updateProject.isPending ? "Saving..." : "Save changes"}
               </Button>
@@ -401,29 +410,37 @@ export function ProjectOverviewPage() {
           )}
 
           <div className="space-y-2">
-            {projectMembers.map((pm) => (
-              <div
-                key={pm.id}
-                className="flex items-center justify-between rounded-md border border-border p-3 text-sm"
-              >
-                <div>
-                  <p className="font-medium">{pm.user.full_name || pm.user.email}</p>
-                  <p className="text-xs text-muted-foreground">
-                    {pm.user.email} · {PROJECT_MEMBER_ROLE_LABELS[pm.role]}
-                  </p>
+            {projectMembers.map((pm) => {
+              const isProtected =
+                pm.user.id === project.created_by_id ||
+                pm.workspace_role === "owner" ||
+                pm.workspace_role === "admin";
+              const showRemove = canManage && !isArchived && (!isProtected || canRemoveProtected);
+
+              return (
+                <div
+                  key={pm.id}
+                  className="flex items-center justify-between rounded-md border border-border p-3 text-sm"
+                >
+                  <div>
+                    <p className="font-medium">{pm.user.full_name || pm.user.email}</p>
+                    <p className="text-xs text-muted-foreground">
+                      {pm.user.email} · {PROJECT_MEMBER_ROLE_LABELS[pm.role]}
+                    </p>
+                  </div>
+                  {showRemove && (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => removeMember.mutate(pm.id)}
+                      disabled={removeMember.isPending}
+                    >
+                      Remove
+                    </Button>
+                  )}
                 </div>
-                {canManage && !isArchived && (
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    onClick={() => removeMember.mutate(pm.id)}
-                    disabled={removeMember.isPending}
-                  >
-                    Remove
-                  </Button>
-                )}
-              </div>
-            ))}
+              );
+            })}
           </div>
         </CardContent>
       </Card>
